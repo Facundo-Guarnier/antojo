@@ -30,21 +30,30 @@ export function alCambiarLaCuenta(avisar: () => void): () => void {
  * El pase lo renueva quien lo necesite, casi siempre una consulta a la base. Si mientras tanto se entró con otra
  * cuenta en otra pestaña, esa renovación la trae sin que la app se entere y seguiría mostrando los datos de la
  * anterior. Por eso se compara el usuario en cada respuesta.
+ *
+ * El pase de otra cuenta no se entrega: el pedido que lo espera se armó con la de antes, y guardaría sus datos en la que
+ * entró. Vale hasta que se recargue la página, aunque en el medio la sesión se haya cerrado.
  */
 function avisandoCambios(base: SesionCompartida): SesionCompartida {
   let idAnterior: string | null = null
+  let duena: string | null = null
   const obtenerSesion = async () => {
     const sesion = await base.obtenerSesion()
     const id = sesion?.usuario.id ?? null
     const cambio = idAnterior !== null && id !== idAnterior
     idAnterior = id
+    duena ??= id
     if (cambio) oyentes.forEach((avisar) => avisar())
     return sesion
   }
   return {
     ...base,
     obtenerSesion,
-    obtenerToken: async () => (await obtenerSesion())?.accessToken ?? null,
+    obtenerToken: async () => {
+      const sesion = await obtenerSesion()
+      if (sesion && sesion.usuario.id !== duena) throw new Error('La sesión cambió de cuenta.')
+      return sesion?.accessToken ?? null
+    },
   }
 }
 

@@ -32,9 +32,13 @@ function EntradaPorOtroSitio() {
 
 function mensajeDeError(error: unknown): string {
   if (error instanceof FaltaSegundoPasoError) return error.message
-  return causaDeError(error) === 'sin-conexion'
-    ? 'No se pudo conectar. Revisá tu conexión y probá de nuevo.'
-    : 'El email o la contraseña no son correctos.'
+  if (causaDeError(error) === 'sin-conexion') {
+    return 'No se pudo conectar. Revisá tu conexión y probá de nuevo.'
+  }
+  // Solo un 400 habla de lo que se escribió: un 429 o un 5xx no dicen que esté mal.
+  return (error as { status?: number }).status === 400
+    ? 'El email o la contraseña no son correctos.'
+    : 'No se pudo entrar. Probá de nuevo en un momento.'
 }
 
 /** Sin registro: el alta es por invitación, en Guarnold ID. */

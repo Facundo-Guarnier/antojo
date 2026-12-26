@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Puertas } from '@/components/sesion/Puertas'
+import { errorPropio } from '@/datos/cliente'
 import { ProveedorTema } from '@/lib/proveedor-tema'
 import { SesionContexto, type Sesion } from '@/lib/sesion'
 
-const rpc = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }))
+const { rpc, preferencias } = vi.hoisted(() => ({ rpc: vi.fn(), preferencias: vi.fn() }))
+vi.mock('@/lib/supabase', () => ({
+  supabase: { rpc, from: () => ({ select: () => ({ limit: preferencias }) }) },
+}))
 
 const consentimiento = { leer: vi.fn(), aceptar: vi.fn() }
 const SESION: Sesion = {
@@ -49,6 +52,7 @@ const titulo = (name: string) => screen.findByRole('heading', { level: 1, name }
 
 beforeEach(() => {
   rpc.mockReset().mockResolvedValue({ data: true, error: null })
+  preferencias.mockReset().mockResolvedValue({ data: [], error: null })
   consentimiento.leer.mockReset().mockResolvedValue(true)
   consentimiento.aceptar.mockReset().mockResolvedValue(undefined)
 })
@@ -90,6 +94,32 @@ describe('Puertas', () => {
     expect(await screen.findByText('la app')).toBeVisible()
   })
 
+  it('quien ya tenía datos puede llevárselos o borrarlos sin dar el consentimiento', async () => {
+    consentimiento.leer.mockResolvedValue(false)
+    preferencias.mockResolvedValue({ data: [{ dueno: 'u1' }], error: null })
+    montar()
+    expect(await screen.findByRole('button', { name: 'Exportar mis datos' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar todo' }))
+    await userEvent.type(await screen.findByRole('textbox'), 'BORRAR{Enter}')
+    expect(await screen.findByText('Tus datos se borraron.')).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('borrar_mis_datos')
+    expect(screen.queryByRole('button', { name: 'Exportar mis datos' })).toBeNull()
+    expect(consentimiento.aceptar).not.toHaveBeenCalled()
+  })
+
+  it('si no se pudo saber si tiene datos, se los ofrece igual; a quien recién llega, no', async () => {
+    consentimiento.leer.mockResolvedValue(false)
+    montar()
+    await titulo('Antes de empezar')
+    await vi.waitFor(() => expect(preferencias).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Borrar todo' })).toBeNull()
+    cleanup()
+    preferencias.mockResolvedValue({ data: null, error: { message: 'caído' } })
+    montar()
+    expect(await screen.findByRole('button', { name: 'Borrar todo' })).toBeVisible()
+  })
+
   it('si no se pudo guardar el consentimiento, no se entra', async () => {
     consentimiento.leer.mockResolvedValue(false)
     consentimiento.aceptar.mockRejectedValue(new Error('red'))
@@ -98,6 +128,17 @@ describe('Puertas', () => {
     await userEvent.click(screen.getByRole('button', { name: /consentimiento/ }))
     expect(await screen.findByText(/No se pudo guardar/)).toBeVisible()
     expect(screen.queryByText('la app')).toBeNull()
+  })
+
+  it('si el texto quedó viejo ofrece recargar, porque reintentar daría lo mismo', async () => {
+    consentimiento.leer.mockResolvedValue(false)
+    consentimiento.aceptar.mockRejectedValue(errorPropio('version_desactualizada'))
+    montar()
+    await titulo('Antes de empezar')
+    await userEvent.click(screen.getByRole('button', { name: /consentimiento/ }))
+    expect(await screen.findByText(/Este texto cambió/)).toBeVisible()
+    expect(screen.getByRole('button', { name: /Recargar/ })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /consentimiento/ })).toBeNull()
   })
 
   it('no poder leer el consentimiento es un error, no volver a pedirlo', async () => {

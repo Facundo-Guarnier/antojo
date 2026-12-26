@@ -75,7 +75,7 @@ async function entrarComoAna() {
   const consultarLaBase = () =>
     act(async () => {
       vi.mocked(Date.now).mockReturnValue(T0 + 600_000)
-      await sesionCentral!.obtenerToken()
+      await sesionCentral!.obtenerToken().catch(() => {})
     })
   return { consultas, consultarLaBase, fallo }
 }
@@ -96,6 +96,19 @@ describe('ProveedorSesion y la caché', () => {
     await consultarLaBase()
     expect(await screen.findByText('nadie')).toBeVisible()
     expect(consultas.getQueryData(CLAVE)).toBeUndefined()
+  })
+
+  it('cerrada en otra app y abierta con otra cuenta: también recarga', async () => {
+    const { consultarLaBase } = await entrarComoAna()
+    cuentaDeLaCookie = null
+    await consultarLaBase()
+    await screen.findByText('nadie')
+    expect(recargar).not.toHaveBeenCalled()
+    cuentaDeLaCookie = 'beto'
+    // Volver a la pestaña pregunta de nuevo.
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(recargar).toHaveBeenCalled())
+    expect(screen.queryByText('beto')).toBeNull()
   })
 
   it('la misma cuenta al renovar: no la toca', async () => {

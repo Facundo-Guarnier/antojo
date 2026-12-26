@@ -1,12 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { claves } from '@/datos/claves'
-import { base, exigirSinDatos, traerTodo } from '@/datos/cliente'
+import { base, exigir, exigirSinDatos, traerTodo } from '@/datos/cliente'
 import { useCuenta, useEscritura } from '@/datos/escritura'
 import { diaDeHoy } from '@/lib/dia'
 
 /**
- * Todo lo propio, tabla por tabla y con todas las columnas, de a páginas. Del catálogo común van solo los nombres de lo
- * que se usó, para que el archivo se entienda sin la app.
+ * Todo lo propio, tabla por tabla y con todas las columnas, de a páginas. Del catálogo común van solo los alimentos y las
+ * porciones que se usaron, para que el archivo se entienda sin la app.
  */
 export async function exportarMisDatos(cuenta: string) {
   const [
@@ -37,7 +37,9 @@ export async function exportarMisDatos(cuenta: string) {
     traerTodo((d, h) =>
       base
         .from('ingredientes')
-        .select('*, alimento:alimentos!ingredientes_alimento_id_fkey(nombre, estado)')
+        .select(
+          '*, alimento:alimentos!ingredientes_alimento_id_fkey(nombre, estado), porcion:porciones(nombre, gramos)'
+        )
         .order('id')
         .range(d, h)
     ),
@@ -91,6 +93,22 @@ export function useExportarMisDatos() {
   )
 }
 
+/**
+ * Si alguna vez dio su consentimiento: puede tener datos cargados. La fila de preferencias se crea al darlo y solo se va
+ * con «Borrar todo».
+ */
+export async function traerUsoAntojo(): Promise<boolean> {
+  return (await exigir(base.from('preferencias').select('dueno').limit(1))).length > 0
+}
+
+export function useUsoAntojo() {
+  return useQuery({
+    queryKey: claves.usoAntojo(useCuenta()),
+    queryFn: traerUsoAntojo,
+    staleTime: 0,
+  })
+}
+
 export async function borrarMisDatos(): Promise<void> {
   await exigirSinDatos(base.rpc('borrar_mis_datos'))
 }
@@ -103,6 +121,7 @@ export function useBorrarMisDatos() {
     async () => {
       await borrarMisDatos()
       consultas.setQueryData(claves.consentimiento(cuenta), false)
+      consultas.setQueryData(claves.usoAntojo(cuenta), false)
       consultas.removeQueries({ queryKey: claves.todo(cuenta) })
     },
     { invalida: (c) => [claves.todo(c)] }

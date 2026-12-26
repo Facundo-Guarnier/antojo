@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { claves } from '@/datos/claves'
+import { useBorrarAlimento } from '@/datos/alimentos'
 import { useBorrarMisDatos } from '@/datos/mis-datos'
 import { useRegistrarComida, useRegistrosDelDia, useTotalesDelDia } from '@/datos/registros'
 import { crearClienteDeConsultas } from '@/lib/consultas'
@@ -83,6 +84,15 @@ it('la lista y los totales del día comparten un solo pedido', async () => {
   await waitFor(() => expect(result.current[1].data?.kcal.valor).toBe(100))
   expect(result.current[1].data?.kcal.parcial).toBe(true)
   expect(pedir).toHaveBeenCalledTimes(1)
+})
+
+it('borrar un alimento deja viejo lo registrado y lo reciente: ya no se pueden repetir', async () => {
+  pedir.mockImplementation(() => Response.json([{ id: 'a1' }]))
+  const usan = [claves.registrosDelDia('ana', '2026-03-10'), claves.recientesDe('ana', 'cena')]
+  for (const clave of usan) consultas.setQueryData(clave, [])
+  const { result } = renderHook(() => useBorrarAlimento(), { wrapper })
+  await act(async () => void (await result.current.mutateAsync('a1')))
+  for (const clave of usan) expect(consultas.getQueryState(clave)?.isInvalidated).toBe(true)
 })
 
 it('borrar todo saca los datos de la caché y vuelve a pedir el consentimiento', async () => {

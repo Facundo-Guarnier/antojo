@@ -117,6 +117,7 @@ BEGIN
   v_item := pg_temp.item('estimada2');
   PERFORM pg_temp.espera('estimación: guarda solo las kcal', format('[%s] [%s]', v_item.kcal, v_item.proteinas_g), '[700] []');
   PERFORM pg_temp.espera('valores: kcal negativas', pg_temp.registrar('ana', 'mala', '{"tipo": "estimacion", "kcal": -1}'), '23514');
+  PERFORM pg_temp.espera('valores: sinónimos sin fin', pg_temp.como('ana', $q$INSERT INTO antojo.alimentos (nombre, estado, sinonimos) VALUES ('x', 'listo', ARRAY[repeat('x', 2001)])$q$), '23514');
   PERFORM pg_temp.espera('valores: NaN', pg_temp.registrar('ana', 'mala', '{"tipo": "estimacion", "kcal": "NaN"}'), '23514');
 END $$;
 
@@ -139,6 +140,39 @@ BEGIN
   PERFORM pg_temp.espera('entrada: sin items', pg_temp.registrar('ana', 'a medias', '{"items": []}'), '22023 items_invalidos');
   PERFORM pg_temp.espera('entrada: sin gramos', pg_temp.registrar('ana', 'a medias', jsonb_build_object('items', jsonb_build_array(jsonb_build_object('alimento_id', pg_temp.id_de('catalogo', 'alimento'))))), '23514');
   PERFORM pg_temp.espera('entrada: sin id', pg_temp.registrar('ana', 'a medias', '{"id": null}'), '22023 falta_id');
+END $$;
+
+-- ── Reemplazar un registro ───────────────────────────────────────────────────
+
+CREATE FUNCTION pg_temp.reemplazar(p_quien TEXT, p_viejos TEXT[], p_nuevo TEXT, p_nombre TEXT, p_cambios JSONB DEFAULT '{}') RETURNS TEXT LANGUAGE sql AS $$
+  SELECT pg_temp.como(p_quien, format('SELECT antojo.reemplazar_registro(%L, %L)',
+    (SELECT array_agg(pg_temp.id_de('registro', v)) FROM unnest(p_viejos) v), jsonb_build_object(
+    'id', pg_temp.id_de('registro', p_nuevo), 'comido_en', '2026-03-10T15:00:00Z', 'zona', 'America/Argentina/Buenos_Aires',
+    'momento', 'almuerzo', 'nombre', p_nombre, 'tipo', 'estimacion') || p_cambios))
+$$;
+-- Los nombres de los que hay entre estos, con el de su ítem.
+CREATE FUNCTION pg_temp.quedan(VARIADIC p_cuales TEXT[]) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(r.nombre || '/' || i.nombre, ',' ORDER BY r.nombre) FROM antojo.registros r
+  JOIN antojo.registro_items i ON i.registro_id = r.id WHERE r.id IN (SELECT pg_temp.id_de('registro', c) FROM unnest(p_cuales) c)
+$$;
+
+DO $$
+DECLARE v_sin_alimento JSONB := jsonb_build_object('tipo', 'detallado', 'items', jsonb_build_array(jsonb_build_object('alimento_id', gen_random_uuid(), 'gramos', 1)));
+BEGIN
+  PERFORM pg_temp.espera('reemplazar: el original', pg_temp.registrar('ana', 'r0', '{"tipo": "estimacion", "nombre": "R0"}'), '1');
+  PERFORM pg_temp.espera('reemplazar: si el nuevo no sirve, falla', pg_temp.reemplazar('ana', '{r0}', 'r1', 'R1', v_sin_alimento), '22023 alimento_no_disponible');
+  PERFORM pg_temp.espera('reemplazar: y el original sigue', pg_temp.quedan('r0', 'r1'), 'R0/R0');
+  PERFORM pg_temp.espera('reemplazar: anda', pg_temp.reemplazar('ana', '{r0}', 'r1', 'R1'), '1');
+  PERFORM pg_temp.espera('reemplazar: queda uno solo, con el nombre nuevo también en su ítem', pg_temp.quedan('r0', 'r1'), 'R1/R1');
+  PERFORM pg_temp.espera('reemplazar: el reintento no falla', pg_temp.reemplazar('ana', '{r0}', 'r1', 'Otro'), '1');
+  PERFORM pg_temp.espera('reemplazar: ni duplica ni pisa', pg_temp.quedan('r0', 'r1'), 'R1/R1');
+  PERFORM pg_temp.espera('reemplazar: si se perdió la respuesta y se cambió algo más', pg_temp.reemplazar('ana', '{r0,r1}', 'r2', 'R2'), '1');
+  PERFORM pg_temp.espera('reemplazar: no queda huérfano el del primer intento', pg_temp.quedan('r0', 'r1', 'r2'), 'R2/R2');
+  PERFORM pg_temp.espera('reemplazar: uno que ya no está no revive', pg_temp.reemplazar('ana', '{r0}', 'r3', 'R3'), '22023 no_existe');
+  PERFORM pg_temp.espera('reemplazar: con el mismo id no', pg_temp.reemplazar('ana', '{r2}', 'r2', 'R3'), '22023 id_en_uso');
+  PERFORM pg_temp.espera('reemplazar: con el id de otra comida no', pg_temp.reemplazar('ana', '{r2}', 'repetido', 'R3'), '22023 id_en_uso');
+  PERFORM pg_temp.espera('reemplazar: el de otra persona no existe', pg_temp.reemplazar('beto', '{r2}', 'r3', 'R3'), '22023 no_existe');
+  PERFORM pg_temp.espera('reemplazar: nada de eso tocó el que estaba', pg_temp.quedan('r0', 'r1', 'r2', 'r3', 'repetido'), 'Prueba/Prueba de catálogo,R2/R2');
 END $$;
 
 -- ── Comidas habituales ───────────────────────────────────────────────────────
@@ -168,6 +202,11 @@ BEGIN
   PERFORM pg_temp.espera('comida: no suma los ingredientes viejos', pg_temp.comida('ana'), 'Segunda: 60');
   PERFORM pg_temp.espera('comida: un reemplazo que falla', pg_temp.guardar('ana', 'Tercera', jsonb_build_array(v_propio, jsonb_build_object('alimento_id', gen_random_uuid(), 'gramos', 1))), '22023 alimento_no_disponible');
   PERFORM pg_temp.espera('comida: queda como estaba', pg_temp.comida('ana'), 'Segunda: 60');
+  PERFORM pg_temp.espera('comida: con una porción que ya no existe se guarda igual', pg_temp.guardar('ana', 'Segunda', jsonb_build_array(v_propio || jsonb_build_object('porcion_id', gen_random_uuid()))), '1');
+  PERFORM pg_temp.espera('comida: conserva los gramos', pg_temp.comida('ana'), 'Segunda: 60');
+  INSERT INTO antojo.porciones (id, alimento_id, nombre, gramos) VALUES (pg_temp.id_de('ana', 'porcion'), pg_temp.id_de('ana', 'alimento'), 'unidad', 60);
+  PERFORM pg_temp.espera('comida: con su porción', pg_temp.guardar('ana', 'Segunda', jsonb_build_array(v_propio || jsonb_build_object('porcion_id', pg_temp.id_de('ana', 'porcion')))), '1');
+  PERFORM pg_temp.espera('comida: la porción que existe queda', (SELECT string_agg(i.porcion_id::text, ',') FROM antojo.ingredientes i WHERE i.comida_id = pg_temp.id_de('ana', 'comida')), pg_temp.id_de('ana', 'porcion')::text);
   PERFORM pg_temp.espera('comida: su alimento no se puede borrar', pg_temp.como('ana', format('DELETE FROM antojo.alimentos WHERE id = %L', pg_temp.id_de('ana', 'alimento'))), '23503');
 
   PERFORM pg_temp.espera('comida: se registra', pg_temp.registrar('beto', 'habitual', jsonb_build_object('comida_id', pg_temp.id_de('beto', 'comida'))), '1');

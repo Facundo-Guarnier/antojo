@@ -217,9 +217,18 @@ describe.skipIf(motivo !== null)(
       corregida.items[0].gramos = 300
       Object.assign(corregida, { comido_en: cambiado.comido_en, zona: cambiado.zona })
       const segundo = intento()
-      await reemplazarRegistro(guardado.id, corregida, segundo)
+      expect(await reemplazarRegistro([guardado.id], corregida, segundo)).toMatchObject({
+        id: segundo.id,
+        repetido: false,
+      })
       // Reintento del reemplazo completo: ni duplica ni falla porque el viejo ya no esté.
-      await reemplazarRegistro(guardado.id, corregida, segundo)
+      expect(await reemplazarRegistro([guardado.id], corregida, segundo)).toMatchObject({
+        repetido: true,
+      })
+      // Con una lista vieja en pantalla: no revive el que ya no está ni agrega otro.
+      await expect(reemplazarRegistro([guardado.id], corregida, intento())).rejects.toMatchObject({
+        motivo: 'no_existe',
+      })
       const trasReemplazar = await traerRegistrosDelDia(DIA)
       expect(trasReemplazar).toHaveLength(2)
       expect(totalesDe(trasReemplazar).kcal.valor).toBe(545)
@@ -317,7 +326,35 @@ describe.skipIf(motivo !== null)(
         (dia) => ['energia', 'digestion', 'deseo'].map((grupo) => ({ dia, grupo, valor: 3 }))
       )
       expect((await c.from('sensaciones').insert(filas)).error).toBeNull()
-      const { sensaciones, registros, registro_items } = await exportarMisDatos(cuenta)
+      const conPorcion = {
+        id: nuevoId(),
+        nombre: 'ZZ prueba exportada',
+        sinonimos: [],
+        estado: 'listo' as const,
+        origen: 'manual' as const,
+        ...aporte(deCatalogo('Banana'), 100),
+        porciones: [{ id: nuevoId(), nombre: 'bocha', gramos: 60, predeterminada: true }],
+      }
+      await guardarAlimento(conPorcion)
+      const huevo = deCatalogo('Huevo duro')
+      await guardarComida({
+        id: nuevoId(),
+        nombre: 'ZZ prueba exportada',
+        momento: null,
+        favorita: false,
+        ingredientes: [
+          { alimento_id: huevo.id, gramos: 100, cantidad: 2, porcion_id: huevo.porciones[0].id },
+        ],
+      })
+      const todo = await exportarMisDatos(cuenta)
+      const { sensaciones, registros, registro_items } = todo
+      expect(todo.alimentos.map((a) => a.id)).toContain(conPorcion.id)
+      expect(todo.porciones.map((p) => p.id)).toContain(conPorcion.porciones[0].id)
+      expect(todo.objetivos.map((o) => o.vigente_desde)).toContain('1902-01-01')
+      // La porción es del catálogo, que no va en el archivo: sin su nombre no se entendería.
+      expect(todo.ingredientes).toContainEqual(
+        expect.objectContaining({ cantidad: 2, porcion: { nombre: 'unidad', gramos: 50 } })
+      )
       const mias = sensaciones.filter((s) => s.dia < '1902-03-01')
       expect(mias).toHaveLength(filas.length)
       expect(new Set(sensaciones.map((s) => s.id)).size).toBe(sensaciones.length)

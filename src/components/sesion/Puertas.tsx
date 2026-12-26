@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
+import { MisDatosEnDiferido } from '@/components/sesion/MisDatosEnDiferido'
 import { PantallaConsentimiento } from '@/components/sesion/PantallaConsentimiento'
 import { PantallaCargando, PantallaDeErrorDeSesion } from '@/components/sesion/PantallasDeEspera'
 import { SinAcceso } from '@/components/sesion/SinAcceso'
@@ -88,6 +89,13 @@ function PuertaDeConsentimiento({
       />
     )
   }
-  if (!dado.data) return <PantallaConsentimiento onAceptar={() => aceptar.mutateAsync()} />
+  if (!dado.data) {
+    return (
+      <PantallaConsentimiento
+        onAceptar={() => aceptar.mutateAsync()}
+        misDatos={<MisDatosEnDiferido />}
+      />
+    )
+  }
   return children
 }

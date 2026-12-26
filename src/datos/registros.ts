@@ -1,16 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { normalizar } from '@/datos/alimentos'
 import { claves } from '@/datos/claves'
-import {
-  base,
-  errorPropio,
-  exigir,
-  exigirAlguna,
-  exigirSinDatos,
-  traerTodo,
-  type Fila,
-} from '@/datos/cliente'
+import { base, errorPropio, exigir, exigirAlguna, traerTodo, type Fila } from '@/datos/cliente'
 import type { Comida } from '@/datos/comidas'
 import { useCuenta, useEscritura, useIntentos, type Intento } from '@/datos/escritura'
 import { zonaDelDispositivo } from '@/lib/dia'
@@ -174,7 +166,8 @@ function leerRegistrado(respuesta: unknown): Registrado {
   return { id, dia, repetido }
 }
 
-export async function registrar(entrada: EntradaDeRegistro, intento: Intento): Promise<Registrado> {
+/** Lo que reciben `registrar_comida` y `reemplazar_registro`. */
+function armarPedido(entrada: EntradaDeRegistro, intento: Intento) {
   const { tipo, momento, nombre } = entrada
   if (entrada.comido_en !== undefined && !parsearInstante(entrada.comido_en)) {
     throw errorPropio('dato_invalido')
@@ -187,19 +180,22 @@ export async function registrar(entrada: EntradaDeRegistro, intento: Intento): P
     nombre,
     tipo,
   }
-  const p =
-    entrada.tipo === 'estimacion'
-      ? { ...comun, tamano: entrada.tamano ?? null, kcal: entrada.kcal ?? null }
-      : {
-          ...comun,
-          comida_id: entrada.comida_id ?? null,
-          items: entrada.items.map((i) => ({
-            alimento_id: i.alimento_id,
-            gramos: i.gramos,
-            cantidad: i.cantidad ?? 1,
-            porcion_nombre: i.porcion_nombre ?? null,
-          })),
-        }
+  return entrada.tipo === 'estimacion'
+    ? { ...comun, tamano: entrada.tamano ?? null, kcal: entrada.kcal ?? null }
+    : {
+        ...comun,
+        comida_id: entrada.comida_id ?? null,
+        items: entrada.items.map((i) => ({
+          alimento_id: i.alimento_id,
+          gramos: i.gramos,
+          cantidad: i.cantidad ?? 1,
+          porcion_nombre: i.porcion_nombre ?? null,
+        })),
+      }
+}
+
+export async function registrar(entrada: EntradaDeRegistro, intento: Intento): Promise<Registrado> {
+  const p = armarPedido(entrada, intento)
   return leerRegistrado(await exigir(base.rpc('registrar_comida', { p })))
 }
 
@@ -264,21 +260,27 @@ export interface Repeticion extends Cuando {
   registro: Registro
   /** Sin él, el mismo del registro. */
   momento?: Momento
+  /**
+   * De quien sabe cuándo es un reintento y cuándo otra comida. Sin él decide el contenido, y vale para una hoja: se abre,
+   * se registra y se va.
+   */
+  intento?: Intento
 }
 
 /** Registra de nuevo lo mismo, ahora. Los nutrientes se calculan con los valores de hoy del alimento. */
 export function useRepetirRegistro() {
   const conIntento = useIntentos()
   return useEscritura(
-    ({ registro, momento, comido_en, zona }: Repeticion) => {
-      const contenido = [registro.id, momento, comido_en, zona]
-      return conIntento(contenido, (intento) => {
+    async ({ registro, momento, comido_en, zona, intento: propio }: Repeticion) => {
+      const escribir = (intento: Intento) => {
         const entrada = entradaDesdeRegistro(registro)
         return registrar(
           { ...entrada, momento: momento ?? entrada.momento, comido_en, zona },
           intento
         )
-      })
+      }
+      if (propio) return escribir(propio)
+      return conIntento([registro.id, momento, comido_en, zona], escribir)
     },
     { invalida }
   )
@@ -295,7 +297,10 @@ export interface CambiosDeRegistro {
   tamano?: Tamano | null
 }
 
-/** Cambia los datos sueltos sin tocar los ítems: la copia de los nutrientes queda como estaba. */
+/**
+ * Cambia los datos sueltos sin tocar los ítems: la copia de los nutrientes queda como estaba. El nombre de una estimación
+ * no va por acá: también está en su ítem, que no se edita. Se reemplaza.
+ */
 export async function cambiarRegistro({ id, ...cambios }: CambiosDeRegistro): Promise<void> {
   const { nombre, momento, comido_en, zona, tamano } = cambios
   if (comido_en !== undefined && !parsearInstante(comido_en)) throw errorPropio('dato_invalido')
@@ -312,24 +317,27 @@ export async function borrarRegistro(id: string): Promise<void> {
   await exigirAlguna(base.from('registros').delete().eq('id', id).select('id'))
 }
 
-/** Primero carga el nuevo y después borra el viejo: si se corta en el medio sobra uno, pero no se pierde ninguno. */
+/**
+ * Cambia uno por otro, todo o nada. `viejos` son el original y los de intentos anteriores que quizás se guardaron. Si no
+ * está ninguno, tira `no_existe`: se borró o se corrigió desde otro lado.
+ */
 export async function reemplazarRegistro(
-  viejo: string,
+  viejos: string[],
   entrada: EntradaDeRegistro,
   intento: Intento
 ): Promise<Registrado> {
-  const nuevo = await registrar(entrada, intento)
-  // Puede no estar: lo borró un intento anterior cuya respuesta se perdió.
-  await exigirSinDatos(base.from('registros').delete().eq('id', viejo))
-  return nuevo
+  const p = armarPedido(entrada, intento)
+  return leerRegistrado(await exigir(base.rpc('reemplazar_registro', { p_viejos: viejos, p })))
 }
 
-/** Para nombre, momento, hora o tamaño. Si cambian los ítems o las calorías, `useReemplazarRegistro`. */
+/** Para nombre, momento, hora o tamaño. Si cambian los ítems, las calorías o el nombre de una estimación, `useReemplazarRegistro`. */
 export const useCambiarRegistro = () => useEscritura(cambiarRegistro, { invalida })
 
-/** Cambia lo comido: un ítem guardado no se edita, así que se carga otro registro, con otro `id`, y se borra el anterior. */
+/** Cambia lo comido: un ítem guardado no se edita, así que otro registro, con otro `id`, toma su lugar. */
 export function useReemplazarRegistro() {
   const conIntento = useIntentos()
+  /** Por registro, los `id` que se mandaron sin saber si se guardaron. */
+  const mandados = useRef(new Map<string, Set<string>>())
   return useEscritura(
     ({ registro, entrada }: { registro: Registro; entrada: EntradaDeRegistro }) => {
       // Al editar vale la hora original, no la de ahora.
@@ -339,9 +347,14 @@ export function useReemplazarRegistro() {
         comido_en: entrada.comido_en ?? comido_en,
         zona: entrada.zona ?? zona,
       }
-      return conIntento([registro.id, completa], (intento) =>
-        reemplazarRegistro(registro.id, completa, intento)
-      )
+      return conIntento([registro.id, completa], async (intento) => {
+        const previos = mandados.current.get(registro.id) ?? new Set<string>()
+        const viejos = [registro.id, ...[...previos].filter((id) => id !== intento.id)]
+        mandados.current.set(registro.id, previos.add(intento.id))
+        const nuevo = await reemplazarRegistro(viejos, completa, intento)
+        mandados.current.delete(registro.id)
+        return nuevo
+      })
     },
     { invalida }
   )

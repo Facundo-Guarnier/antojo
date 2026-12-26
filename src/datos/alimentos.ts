@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { claves } from '@/datos/claves'
 import { base, exigirAlguna, exigirSinDatos, traerTodo, type Fila } from '@/datos/cliente'
+import type { PARA_EDITAR } from '@/datos/paraEditar'
 import { useCuenta, useEscritura } from '@/datos/escritura'
 import type { Nutrientes } from '@/lib/nutricion'
 
@@ -37,15 +38,14 @@ export const COLUMNAS_DEL_ALIMENTO =
 
 export const esPropio = (alimento: Pick<Alimento, 'dueno'>) => alimento.dueno !== null
 
-/** Catálogo y propios, sin los archivados, con sus porciones. */
-export async function traerAlimentos(): Promise<Alimento[]> {
+async function leerAlimentos(archivados: boolean): Promise<Alimento[]> {
   const filas = await traerTodo((desde, hasta) =>
     base
       .from('alimentos')
       .select(
         `${COLUMNAS_DEL_ALIMENTO}, porciones(id, nombre, gramos, orden, predeterminada)` as const
       )
-      .is('archivado_en', null)
+      .filter('archivado_en', archivados ? 'not.is' : 'is', null)
       .order('nombre')
       .order('id')
       .order('orden', { referencedTable: 'porciones' })
@@ -54,6 +54,10 @@ export async function traerAlimentos(): Promise<Alimento[]> {
   )
   return filas as Alimento[]
 }
+
+/** Catálogo y propios, sin los archivados, con sus porciones. */
+export const traerAlimentos = () => leerAlimentos(false)
+export const traerAlimentosArchivados = () => leerAlimentos(true)
 
 /** Sin acentos ni mayúsculas. La ñ también se busca como n. */
 export function normalizar(texto: string): string {
@@ -94,11 +98,20 @@ export function buscarAlimentos(alimentos: readonly Alimento[], texto: string): 
 /** El catálogo casi no cambia, y lo propio se invalida al guardarlo. */
 const VIGENCIA = 60 * 60_000
 
-export function useAlimentos() {
+export function useAlimentos(opciones?: typeof PARA_EDITAR) {
   return useQuery({
     queryKey: claves.alimentos(useCuenta()),
     queryFn: traerAlimentos,
     staleTime: VIGENCIA,
+    ...opciones,
+  })
+}
+
+/** Los que se archivaron, para recuperarlos o borrarlos. */
+export function useAlimentosArchivados() {
+  return useQuery({
+    queryKey: claves.alimentosArchivados(useCuenta()),
+    queryFn: traerAlimentosArchivados,
   })
 }
 
@@ -183,4 +196,8 @@ const invalida = (c: string) => [claves.alimentos(c), claves.comidas(c)]
 export const useGuardarAlimento = () => useEscritura(guardarAlimento, { invalida })
 export const useArchivarAlimento = () => useEscritura(archivarAlimento, { invalida })
 /** Tira `motivo: 'en_uso'` si está en una comida habitual: hay que archivarlo. */
-export const useBorrarAlimento = () => useEscritura(borrarAlimento, { invalida })
+export const useBorrarAlimento = () =>
+  useEscritura(borrarAlimento, {
+    // Lo registrado con él queda, pero ya no se puede repetir.
+    invalida: (c) => [...invalida(c), claves.registros(c), claves.recientes(c)],
+  })

@@ -483,6 +483,10 @@ export type Database = {
       guardar_comida: { Args: { p: Json }; Returns: string }
       mfa_cumplido: { Args: never; Returns: boolean }
       puede_usar: { Args: never; Returns: boolean }
+      reemplazar_registro: {
+        Args: { p: Json; p_viejos: string[] }
+        Returns: Json
+      }
       registrar_comida: { Args: { p: Json }; Returns: Json }
       tengo_acceso: { Args: never; Returns: boolean }
     }

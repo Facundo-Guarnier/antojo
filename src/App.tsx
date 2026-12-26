@@ -39,7 +39,31 @@ const RUTAS: RouteObject[] = [
             children: conLimites([
               { path: '/', lazy: alEntrar(() => import('@/paginas/Hoy')) },
               { path: '/comidas', lazy: alEntrar(() => import('@/paginas/Comidas')) },
+              {
+                path: '/comidas/nueva',
+                lazy: alEntrar(() => import('@/paginas/comidas/habituales/PaginaDeComida')),
+              },
+              {
+                path: '/comidas/:id',
+                lazy: alEntrar(() => import('@/paginas/comidas/habituales/PaginaDeComida')),
+              },
+              {
+                path: '/comidas/alimentos/nuevo',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaEditarAlimento')),
+              },
+              {
+                path: '/comidas/alimentos/:id',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaDeAlimento')),
+              },
+              {
+                path: '/comidas/alimentos/:id/editar',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaEditarAlimento')),
+              },
               { path: '/ajustes', lazy: alEntrar(() => import('@/paginas/Ajustes')) },
+              {
+                path: '/ajustes/objetivos',
+                lazy: alEntrar(() => import('@/paginas/ajustes/PaginaDeObjetivos')),
+              },
               { path: '*', lazy: alEntrar(() => import('@/paginas/NoExiste')) },
             ]),
           },

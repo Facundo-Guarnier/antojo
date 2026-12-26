@@ -8,7 +8,7 @@ export const base = supabase as unknown as SupabaseClient<Database, 'antojo'>
 type Tablas = Database['antojo']['Tables']
 export type Fila<T extends keyof Tablas> = Tablas[T]['Row']
 
-/** Los que la base manda con nombre (docs/dominio.md). */
+/** Los que la base manda con nombre (docs/dominio.md). `no_existe` también se usa acá: no hay una fila propia con ese id. */
 const CON_NOMBRE = [
   'sin_acceso',
   'sin_consentimiento',
@@ -17,6 +17,7 @@ const CON_NOMBRE = [
   'items_invalidos',
   'ingredientes_invalidos',
   'alimento_no_disponible',
+  'no_existe',
 ] as const
 
 export type Motivo =
@@ -25,8 +26,6 @@ export type Motivo =
   | 'en_uso'
   /** Un valor fuera de lo que acepta la base. */
   | 'dato_invalido'
-  /** No hay una fila propia con ese id. */
-  | 'no_existe'
   /** La app abierta tiene otro texto de consentimiento que el vigente: hay que recargarla. */
   | 'version_desactualizada'
   | 'respuesta_invalida'

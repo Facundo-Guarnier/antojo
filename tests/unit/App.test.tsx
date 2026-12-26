@@ -15,9 +15,11 @@ const montar = async () => {
   )
 }
 
-it('sin sesión, en local, lleva al formulario de entrada', async () => {
+// La pantalla se importa recién al entrar: con la máquina cargada tarda más que el segundo que espera `findBy`.
+it('sin sesión, en local, lleva al formulario de entrada', { timeout: 30_000 }, async () => {
   await montar()
-  expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible()
+  const titulo = { level: 1, name: 'Entrar' }
+  expect(await screen.findByRole('heading', titulo, { timeout: 15_000 })).toBeVisible()
   await waitFor(() => expect(window.location.pathname).toBe('/entrar'))
   expect(screen.getByRole('button', { name: /tema/i })).toBeVisible()
 })

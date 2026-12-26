@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 
 export default function NoExiste() {
   return (
-    <PaginaAntojo title="Página no encontrada">
+    <PaginaAntojo title="Página no encontrada" tituloDeLaPestana="Página no encontrada">
       <EstadoVacio
         titulo="Esta página no existe"
         ayuda="El enlace puede estar mal escrito o ser de una versión anterior."

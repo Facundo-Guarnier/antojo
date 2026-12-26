@@ -35,7 +35,8 @@ No es el ánimo de GuarNote: acá se anota cómo cayó la comida. Las dos apps n
 - **Nutrientes**: `kcal`, `proteinas_g`, `carbohidratos_g`, `grasas_g`, `fibra_g`, `sodio_mg`, `calcio_mg` y `hierro_mg`.
 - **Momentos**: `desayuno`, `almuerzo`, `merienda`, `cena` y `colacion`. En un registro es obligatorio; en una comida, no.
 - **`registros.dia`** lo calcula la base desde `comido_en` y `zona`; lo que mande el cliente se pisa.
-- **Un ítem registrado no se edita**: se borra el registro y se carga otro, con un `id` nuevo.
+- **Un ítem registrado no se edita**: `reemplazar_registro` cambia el registro por otro, con un `id` nuevo. También para el
+  nombre de una estimación, que está copiado en su ítem.
 - **Un alimento en uso en una comida no se puede borrar** (error `23503`): se archiva.
 - **Al borrar una comida, un alimento o una porción**, lo ya registrado queda.
 
@@ -43,7 +44,7 @@ No es el ánimo de GuarNote: acá se anota cómo cayó la comida. Las dos apps n
 
 Toda lectura y escritura exige acceso a `antojo` y, si la cuenta tiene verificación en dos pasos, haberla pasado en esa sesión.
 Cada persona ve y toca solo lo suyo. Crear o modificar exige además el consentimiento vigente, salvo en `preferencias`; borrar
-no lo exige, para que quien lo retira pueda llevarse lo suyo. `anon` y `service_role` no entran al esquema.
+no lo exige, para que quien lo retira pueda llevarse lo suyo: la pantalla de consentimiento le ofrece exportar y borrar. `anon` y `service_role` no entran al esquema.
 
 El consentimiento se da guardando `consentimiento_version` en `preferencias`, y se retira dejándolo vacío. La fecha la pone la
 base. Si cambia el texto, una migración sube `consentimiento_version_vigente()` y todos tienen que aceptar de nuevo.
@@ -58,6 +59,7 @@ base. Si cambia el texto, una migración sube `consentimiento_version_vigente()`
 | `consentimiento_version_vigente()` | La versión que hay que guardar al aceptar |
 | `dia_logico(instante, zona)` | El día al que pertenece un instante, con corte a las 04:00 |
 | `registrar_comida(p)` | Registra lo comido. Devuelve `{id, dia, repetido}` |
+| `reemplazar_registro(viejos, p)` | Borra esos registros propios y registra `p`, todo o nada. Devuelve lo mismo |
 | `guardar_comida(p)` | Crea una comida habitual o reemplaza una propia, con todos sus ingredientes. Devuelve su `id` |
 | `borrar_mis_datos()` | Borra todo lo propio, también las preferencias. No borra la cuenta |
 
@@ -74,11 +76,14 @@ base. Si cambia el texto, una migración sube `consentimiento_version_vigente()`
 - `gramos` es el total del ítem, no el de una porción. Los nutrientes los calcula la base: si el cliente los manda, se ignoran.
 - Una estimación lleva `"tipo": "estimacion"`, sin `items`, con `tamano` (`chica`, `normal`, `grande`) y `kcal` opcionales.
 
+`reemplazar_registro` recibe en `viejos` el original y los `id` de intentos anteriores que quizás se guardaron. Si no existe
+ninguno y `p` tampoco se había guardado, falla con `no_existe`: se borró o se corrigió desde otro lado.
+
 `guardar_comida` recibe `{id?, nombre, momento?, favorita?, ingredientes: [{alimento_id, gramos, cantidad?, porcion_id?}]}`.
-Reemplaza la lista entera de ingredientes. Se archiva cambiando `archivada_en` en la tabla.
+Reemplaza la lista entera de ingredientes. Si una porción ya no existe, el ingrediente queda con sus gramos y sin porción. Se archiva cambiando `archivada_en` en la tabla.
 
 Errores con nombre, en el mensaje: `sin_acceso` y `sin_consentimiento` (código `42501`); `falta_id`, `id_en_uso`,
-`items_invalidos`, `ingredientes_invalidos` y `alimento_no_disponible` (código `22023`).
+`items_invalidos`, `ingredientes_invalidos`, `alimento_no_disponible` y `no_existe` (código `22023`).
 
 Las pruebas están en `supabase/tests/` y se corren con `INTEGRACION=1 npx vitest run tests/integracion`, con la base compartida
 de `guarnold-id` prendida.

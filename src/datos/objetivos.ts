@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { claves } from '@/datos/claves'
 import { base, exigirAlguna, exigirSinDatos, traerTodo, type Fila } from '@/datos/cliente'
 import { useCuenta, useEscritura } from '@/datos/escritura'
+import type { PARA_EDITAR } from '@/datos/paraEditar'
 import type { NutrienteConObjetivo } from '@/lib/nutricion'
 
 /** Metas cargadas a mano. `null` = sin meta para ese nutriente. */
@@ -29,8 +30,12 @@ export function objetivoVigente(objetivos: readonly Objetivo[], dia: string): Ob
   )
 }
 
-export function useObjetivos() {
-  return useQuery({ queryKey: claves.objetivos(useCuenta()), queryFn: traerObjetivos })
+export function useObjetivos(opciones?: typeof PARA_EDITAR) {
+  return useQuery({
+    queryKey: claves.objetivos(useCuenta()),
+    queryFn: traerObjetivos,
+    ...opciones,
+  })
 }
 
 /** `data` es null si ese día no había ninguno. */

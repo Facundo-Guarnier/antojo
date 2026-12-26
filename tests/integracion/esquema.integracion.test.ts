@@ -19,10 +19,16 @@ const ACTIVO = process.env.INTEGRACION === '1'
 const RAIZ = path.resolve(import.meta.dirname, '..', '..')
 const CONTENEDOR_DB = process.env.STACK_CONTENEDOR_DB ?? 'supabase_db_guarnold-id'
 
-/** Corre una prueba de `supabase/tests/`. `mutacion` se ejecuta dentro de la misma transacción, que se deshace. */
+/**
+ * Corre una prueba de `supabase/tests/`. `mutacion` se ejecuta dentro de la misma transacción, que se deshace. Con una foto
+ * fija de la base: `flujo.integracion` escribe a la vez con otra cuenta, y acá se cuenta que lo ajeno no cambie.
+ */
 function correrSql(archivo: string, mutacion = '') {
   const sql = readFileSync(path.join(RAIZ, 'supabase', 'tests', archivo), 'utf8')
-  const conMutacion = sql.replace(/^BEGIN;$/m, () => `BEGIN;\n${mutacion}`)
+  const conMutacion = sql.replace(
+    /^BEGIN;$/m,
+    () => `BEGIN ISOLATION LEVEL REPEATABLE READ;\n${mutacion}`
+  )
   const [comando, args] = comandoDocker(
     ['exec', '-i', CONTENEDOR_DB].concat(
       'psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 -f -'.split(' ')

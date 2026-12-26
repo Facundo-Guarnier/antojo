@@ -200,17 +200,24 @@ es la fuente de verdad: un repo puede estar atrasado, nunca adelantado. Cada rep
 ## Comandos
 
 ```bash
-npm run dev           # servidor de desarrollo (puerto en puerto-dev.ts; override con VITE_DEV_PORT en .env)
-npm run build         # build de producción
-npm run lint          # ESLint
-npm test              # Vitest: unitarios e integración (la integración necesita el Supabase local: `supa start`)
-npm run test:e2e      # Playwright, si está configurado
+npm run dev               # servidor de desarrollo (puerto en puerto-dev.ts; override con VITE_DEV_PORT en .env)
+npm run build             # build de producción
+npm run lint              # ESLint
+npm test                  # Vitest; saltea la integración
+npm run test:integracion  # permisos y funciones contra la base local compartida
+npm run test:e2e          # Playwright: la app real contra la base local compartida
+npm run tipos:generar     # regenera src/datos/tipos-de-la-base.ts desde la base local
 ```
 
 - El puerto de dev es **uno solo**, en `puerto-dev.ts`, versionado. El `.env` es ignorado por git: un clon
   nuevo caería al puerto por defecto de Vite y chocaría con otro proyecto.
 - La clave es `VITE_DEV_PORT`, leída con `loadEnv` de Vite. Playwright no lee `.env` por sí solo.
-- Los tests de integración corren contra el Supabase local (`supa start`), nunca contra prod. Ver `guarnold-hub/base-proyectos/docs/guides/testing-strategy.md`.
+- `test:integracion`, `test:e2e` y `tipos:generar` piden el repo `guarnold-id` al lado y su base prendida
+  (`npm run db:compartido` allá). Nunca corren contra prod.
+- `test:e2e` levanta la app sola, en 5184 y 5284, y le pasa las variables sin `.env`: con un `npm run dev` abierto, falla. Cada
+  prueba crea una cuenta `e2e-antojo-*` y la borra al terminar. La cuenta `dev` es compartida: no se usa en los E2E.
+- `tests/e2e/publicado.spec.ts` prueba el build con la CSP de `public/_headers`. Zod se importa de `src/lib/validacion.ts`, no
+  de `zod`: si no, la viola.
 
 ## Memoria
 

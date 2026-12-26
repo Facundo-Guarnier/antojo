@@ -29,6 +29,10 @@ export function SinAcceso({ email }: { email: string | null }) {
             Antojo se usa por invitación y todavía no está habilitado para esta cuenta. Si querías
             entrar con otra, salí y probá de nuevo.
           </p>
+          <p>
+            Si antes la usabas, lo que cargaste sigue guardado. Para llevártelo o borrarlo, pedíselo
+            a quien te invitó.
+          </p>
         </div>
       }
       error={error}

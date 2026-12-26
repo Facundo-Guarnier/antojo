@@ -3,6 +3,7 @@ import { COLUMNAS_DEL_ALIMENTO, type Alimento, type Porcion } from '@/datos/alim
 import { claves } from '@/datos/claves'
 import { base, exigir, exigirAlguna, traerTodo, type Fila } from '@/datos/cliente'
 import { useCuenta, useEscritura, useIntentos } from '@/datos/escritura'
+import type { PARA_EDITAR } from '@/datos/paraEditar'
 import type { Momento } from '@/datos/registros'
 import { aporte, sumarAportes, type Totales } from '@/lib/nutricion'
 
@@ -20,15 +21,14 @@ export type Comida = Pick<Fila<'comidas'>, 'id' | 'nombre' | 'favorita' | 'archi
   ingredientes: Ingrediente[]
 }
 
-/** Las que no están archivadas: primero las favoritas, después por nombre. */
-export async function traerComidas(): Promise<Comida[]> {
+async function leerComidas(archivadas: boolean): Promise<Comida[]> {
   const filas = await traerTodo((desde, hasta) =>
     base
       .from('comidas')
       .select(
         `id, nombre, favorita, archivada_en, momento, ingredientes(id, alimento_id, porcion_id, cantidad, gramos, orden, alimento:alimentos!ingredientes_alimento_id_fkey(${COLUMNAS_DEL_ALIMENTO}), porcion:porciones(nombre, gramos))` as const
       )
-      .is('archivada_en', null)
+      .filter('archivada_en', archivadas ? 'not.is' : 'is', null)
       .order('favorita', { ascending: false })
       .order('nombre')
       .order('id')
@@ -38,13 +38,25 @@ export async function traerComidas(): Promise<Comida[]> {
   return filas as unknown as Comida[]
 }
 
+/** Las que no están archivadas: primero las favoritas, después por nombre. */
+export const traerComidas = () => leerComidas(false)
+export const traerComidasArchivadas = () => leerComidas(true)
+
 /** Con los valores de hoy de cada alimento. */
 export function totalesDeComida(comida: Comida): Totales {
   return sumarAportes(comida.ingredientes.map((i) => aporte(i.alimento, i.gramos)))
 }
 
-export function useComidas() {
-  return useQuery({ queryKey: claves.comidas(useCuenta()), queryFn: traerComidas })
+export function useComidas(opciones?: typeof PARA_EDITAR) {
+  return useQuery({ queryKey: claves.comidas(useCuenta()), queryFn: traerComidas, ...opciones })
+}
+
+/** Las que se archivaron, para recuperarlas o borrarlas. */
+export function useComidasArchivadas() {
+  return useQuery({
+    queryKey: claves.comidasArchivadas(useCuenta()),
+    queryFn: traerComidasArchivadas,
+  })
 }
 
 export interface ComidaAGuardar {

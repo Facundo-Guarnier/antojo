@@ -204,8 +204,10 @@ DECLARE
     'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion'));
   v_comida TEXT := format('SELECT antojo.guardar_comida(%L)', jsonb_build_object('nombre', 'x', 'ingredientes',
     jsonb_build_array(jsonb_build_object('alimento_id', pg_temp.id_de('catalogo', 'alimento'), 'gramos', 10))));
+  v_reemplazo TEXT := format('SELECT antojo.reemplazar_registro(%L, %L)', ARRAY[v_id], jsonb_build_object('id', gen_random_uuid(),
+    'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion'));
 BEGIN
-  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, 'SELECT antojo.borrar_mis_datos()'] LOOP
+  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_reemplazo, 'SELECT antojo.borrar_mis_datos()'] LOOP
     PERFORM pg_temp.espera('RPC sin sesión: ' || left(f, 32), pg_temp.como('', f, NULL, 'anon'), '42501');
     PERFORM pg_temp.espera('RPC sin acceso: ' || left(f, 32), pg_temp.como('dani', f, 'aal2'), '42501 sin_acceso');
     PERFORM pg_temp.espera('RPC con TOTP y sesión aal1: ' || left(f, 32), pg_temp.como('caro', f), '42501 sin_acceso');
@@ -215,6 +217,9 @@ BEGIN
     PERFORM pg_temp.espera('RPC, control sin 2FA: ' || left(f, 32), pg_temp.como('ana', f), '1');
     PERFORM pg_temp.espera('RPC, control con aal2: ' || left(f, 32), pg_temp.como('caro', replace(f, v_id::text, gen_random_uuid()::text), 'aal2'), '1');
   END LOOP;
+  PERFORM pg_temp.espera('reemplazar_registro: sin consentimiento', pg_temp.como('eva', v_reemplazo), '42501 sin_consentimiento');
+  PERFORM pg_temp.espera('reemplazar_registro: no toca el de otra persona', pg_temp.como('beto', v_reemplazo), '22023 no_existe');
+  PERFORM pg_temp.espera('reemplazar_registro: control', pg_temp.como('ana', v_reemplazo), '1');
   PERFORM pg_temp.espera('tengo_acceso: true con acceso', pg_temp.como('ana', 'SELECT 1 WHERE antojo.tengo_acceso()'), '1');
   PERFORM pg_temp.espera('tengo_acceso: false revocado', pg_temp.como('dani', 'SELECT 1 WHERE antojo.tengo_acceso()'), '0');
 END $$;
