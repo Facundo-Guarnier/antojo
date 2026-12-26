@@ -1,0 +1,88 @@
+# CI test workflow (template) — copy to .github/workflows/test.yml in the project.
+# Runs the WHOLE durable net vs an ephemeral local Supabase (testing-strategy.md §6).
+# Runs the DECLARATIVE E2E suite (Mode B) — NOT the interactive harness (Mode A never runs in CI).
+name: test
+
+# 💸 Solo `pull_request` a `main`: un push a `dev` ⊥ corre NADA. Octubre de 2026: correr esto en cada push
+# agotó el cupo de minutos. 🔗 guarnold-hub/base-proyectos/docs/guides/ci-minutos.md del hub.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**']
+
+# El token por defecto viene con permisos de ESCRITURA en muchos repos. Declararlo de solo
+# lectura a nivel workflow acota el daño si una action comprometida corre acá: ⊥ puede pushear,
+# ⊥ puede abrir releases. Un job que necesite mas, se lo agrega el solo.
+permissions:
+  contents: read
+
+# Un push nuevo al PR cancela la corrida previa: ⊥ se acumulan colas de CI.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Dependabot ⊥ gasta minutos: sus PRs se usan de base, ⊥ se mergean tal cual.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.115.0
+
+      # Ephemeral stack + schema from migrations + read-only seed.
+      #
+      # ⚠️ Seeding is a SEPARATE step on purpose. A var written to $GITHUB_ENV is ⊥ visible in the
+      #    step that wrote it — GitHub: "The step that creates or updates the environment variable
+      #    does not have access to the new value, but all subsequent steps in a job will have
+      #    access." Seeding inside the first step would run `psql ""` and fail.
+      - name: Start ephemeral Supabase
+        run: |
+          supabase start
+          supabase db reset --no-seed
+          # Export SUPABASE_URL / _ANON_KEY / _SERVICE_ROLE_KEY / _DB_URL / _JWT_SECRET to the job env.
+          supabase status -o env | sed 's/^/SUPABASE_/' >> "$GITHUB_ENV"
+        # NOTE: key names from `supabase status -o env` vary by CLI version — verify the mapping
+        # once and adjust the sed/prefix so it matches integration-setup.ts (SUPABASE_URL, etc.).
+
+      # ⚠️ Mandatory: `supabase start` only replays migrations. Without this the DB has no rows and
+      #    every RLS test fails — and if this job runs on PRs only, you find out at the next PR.
+      #    Read the URL from the env exported above, ⊥ from the container name: that name comes
+      #    from `project_id` in config.toml, and renaming it breaks CI silently.
+      - name: Seed test database
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/test-seed.sql
+
+      - run: npm ci
+
+      - name: Typecheck (config that includes src/ — multilayer-flow-verification §7)
+        run: npm run typecheck
+
+      - name: Unit
+        run: npm test
+
+      # ⚠️ Estos nombres ! existir en el `package.json`. Hasta 2026-09-01 este workflow llamaba a
+      # `test:integration` y `e2e`, que ⊥ estaban declarados **ni en la plantilla ni en el piloto**:
+      # el job moria con `Missing script`. Un CI que la plantilla reparte roto de fabrica.
+      - name: Integration (RLS/PBAC vs local DB)
+        run: npm run test:rls
+
+      - name: E2E (declarative suite, Mode B)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

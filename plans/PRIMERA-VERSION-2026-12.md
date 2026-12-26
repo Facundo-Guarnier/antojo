@@ -1,0 +1,72 @@
+# Plan — Primera versión de Antojo
+
+**Fecha:** 2026-12-26
+**Alcance:** De la base de la app hasta la relación entre comida y sensaciones, en cuatro etapas. Queda afuera lo listado en §4.
+**Estado:** Vigente
+**Origen:** Pedido del owner y seis rondas de preguntas de opción múltiple (2026-12-26), más una investigación de fuentes, licencias y evidencia.
+
+## 1. Resumen
+
+Antojo ayuda a planificar qué comer, registrar lo comido con un toque y ver cómo cae: energía, digestión, deseo y calidad del
+encuentro. Suma sugerencias para comidas con propósito, como la previa a una cita. El modelo está en
+[docs/dominio.md](../docs/dominio.md) y lo que se puede sugerir, en [docs/evidencia.md](../docs/evidencia.md).
+
+## 2. Decisiones cerradas
+
+| # | Decisión | Detalle |
+|---|---|---|
+| D1 | La usan el owner y gente cercana, por invitación | Al principio no se comparte nada entre personas |
+| D2 | Login con Guarnold ID | El segundo paso se exige a quien lo tiene activado, como en GuarNote |
+| D3 | Sin cifrado de campos | Permisos por usuario y borrado físico. Se avisa a los invitados |
+| D4 | Los agentes piden permiso para consultar producción | Se quita la aprobación automática en los repos que comparten la base y en la plantilla |
+| D5 | Las sensaciones son propias de Antojo | No se lee el ánimo de GuarNote |
+| D6 | Tres grupos de sensaciones, de 1 a 5 y opcionales | Energía y cansancio; digestión y cuerpo; deseo y respuesta sexual |
+| D7 | Se pregunta al cerrar el día y después de un evento | Además, notas sueltas en cualquier momento |
+| D8 | Comida con propósito: criterios propios, resultado y sugerencias | Solo sugerencias respaldadas en `docs/evidencia.md` |
+| D9 | Sin perfil de salud | No se piden alergias, embarazo ni medicación |
+| D10 | Lo comido se confirma con un toque | «Comí esto», «comí otra cosa» o «lo salteé» |
+| D11 | Porciones caseras, con gramos opcionales | |
+| D12 | Estimación rápida desde el principio; recetas y tandas después | Sirve tanto para comida casera como de afuera |
+| D13 | Calorías y macros visibles y ocultables | Sin rojo ni reproches |
+| D14 | Material You con selector de tema | Semilla inicial terracota `#C2552D` |
+| D15 | Web instalable primero | Sin recordatorios confiables al principio |
+| D16 | La IA para cargar comidas entra en la etapa 2 | Interpreta el texto y la persona confirma. Los números salen siempre de la tabla |
+| D17 | Energía se registra, sin sugerencias por ahora | La evidencia reunida es un borrador sin verificar |
+
+## 3. Etapas
+
+### Etapa 1. Hoy
+Alta en Guarnold ID, catálogo, comidas habituales, estimación rápida, objetivos a mano y cierre del día con sensaciones y sueño.
+
+**Lista cuando** el owner registra 7 días seguidos, con al menos 5 completos.
+
+### Etapa 2. Semana y citas
+Plan semanal (copiar, duplicar y mover, sin arrastrar), confirmación de lo planeado, eventos con criterios, sugerencias,
+«¿cómo salió?» y carga por texto con IA.
+
+**Lista cuando** confirmar una comida planeada lleva un toque.
+
+### Etapa 3. Cocina
+Recetas, tandas, sobras y lista de compras que se tacha sin conexión.
+
+**Lista cuando** regenerar la lista conserva lo tachado, y tachar sin conexión no pierde ni duplica nada.
+
+### Etapa 4. Patrones
+Comparaciones del tipo «coincidió con» y micronutrientes (fibra, sodio, calcio y hierro) en promedio semanal.
+
+**Lista cuando** no muestra ninguna comparación con menos de 28 días completos o menos de 8 casos por grupo.
+
+## 4. Fuera de alcance
+
+Código de barras, app Android, recordatorios, recetas o planes compartidos, asistente que calcula calorías por peso y altura, y
+lectura de datos de GuarNote.
+
+## 5. Abierto
+
+- **Cómo se revisa el catálogo**: a mano, con IA o combinado.
+- **Copia diaria de la base**: tarea del hub para todo el proyecto Supabase. Falta medir cuánto pesa, porque el plan gratis
+  incluye 5 GB de salida por mes. Tiene que estar resuelta antes de cargar datos reales.
+
+## Bitácora de estado
+
+- 2026-12-26 — Vigente. Alcance aprobado por el owner; repo creado sin funciones.

@@ -1,0 +1,7 @@
+/*
+ * Tipografía del tema. `--md-font` es obligatoria: la usan todos los componentes del registro.
+ * Fuente: Roboto Flex, importada en `src/main.tsx`.
+ */
+:root {
+  --md-font: 'Roboto Flex Variable', 'Roboto', system-ui, sans-serif;
+}

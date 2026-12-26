@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "supabase-wrapper-prod-readonly": {
+      "command": "node",
+      "args": [
+        "tools/mcp/supabase/supabase-mcp-wrapper.cjs",
+        "--mode=prod"
+      ]
+    },
+    "claude-design": {
+      "type": "http",
+      "url": "https://api.anthropic.com/v1/design/mcp"
+    }
+  }
+}
