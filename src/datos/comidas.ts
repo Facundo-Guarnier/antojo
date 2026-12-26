@@ -1,0 +1,113 @@
+import { useQuery } from '@tanstack/react-query'
+import { COLUMNAS_DEL_ALIMENTO, type Alimento, type Porcion } from '@/datos/alimentos'
+import { claves } from '@/datos/claves'
+import { base, exigir, exigirAlguna, traerTodo, type Fila } from '@/datos/cliente'
+import { useCuenta, useEscritura, useIntentos } from '@/datos/escritura'
+import type { Momento } from '@/datos/registros'
+import { aporte, sumarAportes, type Totales } from '@/lib/nutricion'
+
+export type Ingrediente = Pick<
+  Fila<'ingredientes'>,
+  'id' | 'alimento_id' | 'porcion_id' | 'cantidad' | 'gramos' | 'orden'
+> & {
+  alimento: Omit<Alimento, 'porciones'>
+  porcion: Pick<Porcion, 'nombre' | 'gramos'> | null
+}
+
+/** Comida habitual. */
+export type Comida = Pick<Fila<'comidas'>, 'id' | 'nombre' | 'favorita' | 'archivada_en'> & {
+  momento: Momento | null
+  ingredientes: Ingrediente[]
+}
+
+/** Las que no están archivadas: primero las favoritas, después por nombre. */
+export async function traerComidas(): Promise<Comida[]> {
+  const filas = await traerTodo((desde, hasta) =>
+    base
+      .from('comidas')
+      .select(
+        `id, nombre, favorita, archivada_en, momento, ingredientes(id, alimento_id, porcion_id, cantidad, gramos, orden, alimento:alimentos!ingredientes_alimento_id_fkey(${COLUMNAS_DEL_ALIMENTO}), porcion:porciones(nombre, gramos))` as const
+      )
+      .is('archivada_en', null)
+      .order('favorita', { ascending: false })
+      .order('nombre')
+      .order('id')
+      .order('orden', { referencedTable: 'ingredientes' })
+      .range(desde, hasta)
+  )
+  return filas as unknown as Comida[]
+}
+
+/** Con los valores de hoy de cada alimento. */
+export function totalesDeComida(comida: Comida): Totales {
+  return sumarAportes(comida.ingredientes.map((i) => aporte(i.alimento, i.gramos)))
+}
+
+export function useComidas() {
+  return useQuery({ queryKey: claves.comidas(useCuenta()), queryFn: traerComidas })
+}
+
+export interface ComidaAGuardar {
+  /** El de la comida que se edita. Sin él, es nueva. */
+  id?: string
+  nombre: string
+  momento: Momento | null
+  favorita: boolean
+  /** La lista entera, en orden. `gramos` es el total del ingrediente. */
+  ingredientes: {
+    alimento_id: string
+    gramos: number
+    cantidad?: number
+    porcion_id?: string | null
+  }[]
+}
+
+/** Crea o reemplaza una comida con todos sus ingredientes, de una vez. Devuelve su id. */
+export function guardarComida(comida: ComidaAGuardar & { id: string }): Promise<string> {
+  const { id, nombre, momento, favorita } = comida
+  const ingredientes = comida.ingredientes.map((i) => ({
+    alimento_id: i.alimento_id,
+    gramos: i.gramos,
+    cantidad: i.cantidad ?? 1,
+    porcion_id: i.porcion_id ?? null,
+  }))
+  return exigir(base.rpc('guardar_comida', { p: { id, nombre, momento, favorita, ingredientes } }))
+}
+
+export async function marcarFavorita(entrada: { id: string; favorita: boolean }): Promise<void> {
+  const { id, favorita } = entrada
+  await exigirAlguna(base.from('comidas').update({ favorita }).eq('id', id).select('id'))
+}
+
+export async function archivarComida(entrada: { id: string; archivada: boolean }): Promise<void> {
+  await exigirAlguna(
+    base
+      .from('comidas')
+      .update({ archivada_en: entrada.archivada ? new Date().toISOString() : null })
+      .eq('id', entrada.id)
+      .select('id')
+  )
+}
+
+export async function borrarComida(id: string): Promise<void> {
+  await exigirAlguna(base.from('comidas').delete().eq('id', id).select('id'))
+}
+
+const invalida = (c: string) => [claves.comidas(c)]
+
+export function useGuardarComida() {
+  const conIntento = useIntentos()
+  return useEscritura(
+    (comida: ComidaAGuardar) =>
+      conIntento(comida, (intento) => guardarComida({ ...comida, id: comida.id ?? intento.id })),
+    { invalida }
+  )
+}
+export const useMarcarFavorita = () =>
+  useEscritura(marcarFavorita, { invalida, enSerie: 'favoritas' })
+export const useArchivarComida = () => useEscritura(archivarComida, { invalida })
+/** Lo ya registrado con ella queda. */
+export const useBorrarComida = () =>
+  useEscritura(borrarComida, {
+    invalida: (c) => [claves.comidas(c), claves.registros(c), claves.recientes(c)],
+  })

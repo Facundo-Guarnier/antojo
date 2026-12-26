@@ -59,7 +59,7 @@ describe('planificarMigraciones', () => {
       [mig('20260901000000', 'a_vieja'), mig('20260915000000', 'a_nueva')],
       [
         { version: '20260901000000', name: 'a_vieja' },
-        { version: '20261003000000', name: 'b_algo' },
+        { version: '20261004000000', name: 'b_algo' },
       ]
     )
     expect(p.pendientes.map((m: { nombre: string }) => m.nombre)).toEqual(['a_nueva'])
@@ -292,7 +292,7 @@ describe('secretos', () => {
 describe('nombreDePromocion', () => {
   const ahora = new Date(Date.UTC(2026, 9, 4, 18, 30, 5))
   it('versión = hora UTC de la promoción', () => {
-    expect(nombreDePromocion('app_tengo_acceso', ahora, ['20261003000405'])).toBe(
+    expect(nombreDePromocion('app_tengo_acceso', ahora, ['20261004000405'])).toBe(
       '20261004183005_app_tengo_acceso.sql'
     )
   })

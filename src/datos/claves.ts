@@ -1,0 +1,25 @@
+import type { Momento } from '@/datos/registros'
+
+/**
+ * Las claves de la caché. Todas llevan la cuenta. `acceso` y `consentimiento` son las que usan `useAcceso` y `Puertas`.
+ * Invalidar `registros`, `recientes`, `dias` o `sensaciones` alcanza a todas sus variantes.
+ */
+export const claves = {
+  acceso: (cuenta: string) => ['acceso', cuenta] as const,
+  consentimiento: (cuenta: string) => ['consentimiento', cuenta] as const,
+  todo: (cuenta: string) => ['antojo', cuenta] as const,
+  preferencias: (cuenta: string) => ['antojo', cuenta, 'preferencias'] as const,
+  alimentos: (cuenta: string) => ['antojo', cuenta, 'alimentos'] as const,
+  comidas: (cuenta: string) => ['antojo', cuenta, 'comidas'] as const,
+  registros: (cuenta: string) => ['antojo', cuenta, 'registros'] as const,
+  registrosDelDia: (cuenta: string, dia: string) => ['antojo', cuenta, 'registros', dia] as const,
+  recientes: (cuenta: string) => ['antojo', cuenta, 'recientes'] as const,
+  recientesDe: (cuenta: string, momento: Momento) =>
+    ['antojo', cuenta, 'recientes', momento] as const,
+  dias: (cuenta: string) => ['antojo', cuenta, 'dias'] as const,
+  dia: (cuenta: string, dia: string) => ['antojo', cuenta, 'dias', dia] as const,
+  sensaciones: (cuenta: string) => ['antojo', cuenta, 'sensaciones'] as const,
+  sensacionesDelDia: (cuenta: string, dia: string) =>
+    ['antojo', cuenta, 'sensaciones', dia] as const,
+  objetivos: (cuenta: string) => ['antojo', cuenta, 'objetivos'] as const,
+}

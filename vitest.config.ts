@@ -1,18 +1,26 @@
 import { defineConfig } from 'vitest/config'
 import path from 'node:path'
+import pkg from './package.json' with { type: 'json' }
 
 // Tests unitarios e integración (jsdom). E2E (Playwright) y RLS (contra la base local) tienen
 // su propio runner y ⊥ se colectan acá: importan `@playwright/test` y revientan al colectarse.
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: ['tests/setup.ts'],
+    // Fijas: sin esto un test pasaría en una máquina con `.env` y fallaría en CI, o tocaría la base de ese `.env`.
+    env: {
+      VITE_SUPABASE_URL: 'http://localhost:54321',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'clave-de-prueba',
+      VITE_CUENTA_URL: '',
+    },
     // `@material/material-color-utilities` publica ESM con imports internos sin extensión, que Node no resuelve: se procesa
     // con Vite. Lo traen los ítems `selector-tema` y `tema-dinamico` del registro; sin esto falla todo test que importe la
     // app. Si el paquete no está instalado, no hace nada.
     server: { deps: { inline: ['@material/material-color-utilities'] } },
-    include: ['tests/**/*.test.{ts,tsx}'],
+    include: ['tests/**/*.test.{ts,tsx}', 'tools/catalogo/*.test.mjs'],
     exclude: ['tests/e2e/**', 'tests/pwa/**', 'tests/rls/**', '**/node_modules/**', '**/dist/**'],
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

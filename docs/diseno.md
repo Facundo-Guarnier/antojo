@@ -35,7 +35,8 @@ Cálida y tranquila: ayuda a elegir y a notar cómo cae la comida, sin retar ni 
 | Mobile o desktop primero | Mobile. Web instalable |
 | Paleta | Semilla `#C2552D` (terracota) y selector con otros colores |
 | Tipografía | Roboto Flex |
-| Navegación | A definir en la etapa 1 con la skill `material-you`. Destinos previstos: Hoy, Semana y, más adelante, Cocina y Patrones |
+| Navegación | Tres destinos: Hoy (`/`), Comidas (`/comidas`) y Ajustes (`/ajustes`). En el teléfono, barra inferior, con la cuenta en «Más»; desde 600 px, rail o drawer. Semana se suma en la etapa 2; Cocina y Patrones, después |
+| Selector de tema | En Ajustes. En las pantallas anteriores al shell (entrar, sin acceso, consentimiento), botón flotante |
 
 ## Reglas propias
 
