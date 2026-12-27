@@ -2,7 +2,7 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: etapa 1 en `dev`, sin publicar.** Funciona en local: comidas habituales, registro, objetivos y cierre del día. El catálogo es un piloto de 30 alimentos sin revisar. Lo demás está planificado.
+> **Estado: etapa 1 programada, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: comidas habituales, registro, objetivos y cierre del día. El catálogo es un piloto de 30 alimentos sin revisar. Lo demás está planificado.
 
 ## Qué hace hoy
 
@@ -67,6 +67,7 @@ tools/      verificadores y despliegue
 - [Dominio](docs/dominio.md): conceptos, tablas, permisos y reglas de cálculo.
 - [Evidencia](docs/evidencia.md): qué puede sugerir la app, con qué respaldo, y qué no.
 - [Diseño](docs/diseno.md): el tema y las reglas de la interfaz.
+- [Publicación](docs/publicacion.md): qué configurar la primera vez y cómo se publica.
 - [Plan de la primera versión](plans/PRIMERA-VERSION-2026-12.md): alcance, decisiones y etapas.
 - [AGENTS.md](AGENTS.md): reglas para trabajar en el repo con agentes de IA.
 

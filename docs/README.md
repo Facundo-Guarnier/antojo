@@ -6,6 +6,10 @@ vive solo en el hub y no se copia: se cita por ruta.
 | Dónde | Qué guarda | Cuándo se lee |
 |---|---|---|
 | [`guides/`](guides/) | Guías **de este proyecto**: su dominio, sus decisiones, sus datos. Índice adentro | Al trabajar en lo que cubren |
+| `dominio.md` | Conceptos, tablas, permisos y funciones de la base | Al tocar datos o cálculos |
+| `evidencia.md` | Qué puede sugerir la app y con qué fuente | Antes de escribir una sugerencia |
+| `catalogo.md` | De dónde salen los alimentos y cómo se cargan | Al tocar el catálogo |
+| `publicacion.md` | Configuración inicial y pasos para publicar | Antes de mergear a `main` |
 | `diseno.md` | El diseño de esta app | Al tocar pantallas o componentes |
 | `guarnold-hub/base-proyectos/docs/guides/` | Recetas genéricas: cómo implementar algo (auth, testing, observabilidad) | Cuando vas a construir eso |
 | `guarnold-hub/base-proyectos/docs/principles/` | Criterios de decisión: cómo se decide, no cómo se implementa | Al definir el enfoque de algo |
