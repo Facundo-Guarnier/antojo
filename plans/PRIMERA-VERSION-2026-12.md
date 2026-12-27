@@ -67,6 +67,11 @@ lectura de datos de GuarNote.
 - **Copia diaria de la base**: tarea del hub para todo el proyecto Supabase. Falta medir cuánto pesa, porque el plan gratis
   incluye 5 GB de salida por mes. Tiene que estar resuelta antes de cargar datos reales.
 
+- **Datos de quien pierde el acceso**: quedan guardados y no los puede exportar ni borrar desde la app. Decidir si se le permite o si
+  se borran después de un plazo.
+
 ## Bitácora de estado
 
 - 2026-12-26 — Vigente. Alcance aprobado por el owner; repo creado sin funciones.
+- 2026-12-27 — Etapa 1 programada y probada en local (unitarias, integración y navegador), con un catálogo piloto de 30 alimentos. No
+  está lista: faltan publicarla ([docs/publicacion.md](../docs/publicacion.md)), completar el catálogo y los 7 días de uso del owner.

@@ -2,11 +2,25 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/roboto-flex'
 import './index.css'
+import { reportarError } from '@/errores'
 import { ProveedorTema } from '@/lib/proveedor-tema'
 import { SEMILLA_DEL_TEMA, SEMILLAS } from '@/lib/semillas'
+import { iniciarTecladoEnPantalla } from '@/lib/teclado-en-pantalla'
 import App from './App'
 
-createRoot(document.getElementById('root')!).render(
+iniciarTecladoEnPantalla()
+
+createRoot(document.getElementById('root')!, {
+  // React escribe el error entero en la consola, con el mensaje: puede traer un dato de la persona. En desarrollo se
+  // deja; publicado, lo que atrapa un `ErrorBoundary` ya sale por `reportarError`.
+  ...(import.meta.env.PROD
+    ? {
+        onCaughtError: () => {},
+        onUncaughtError: (error, { componentStack }) =>
+          reportarError(error, { donde: 'raiz', componentes: componentStack }),
+      }
+    : {}),
+}).render(
   <StrictMode>
     {/* `public/tema-inicial.js` sale de `scriptAntiParpadeo()`: se regenera si acá se agregan `claves`,
         `modoPorDefecto`, `semillaPorDefecto` o `custom`, o si cambia `tema-dinamico.ts`. */}

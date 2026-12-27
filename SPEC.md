@@ -18,7 +18,8 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 
 ## §I INTERFACES
 - Sesión: Guarnold ID (`id.guarnold.com.ar`), acceso `plataforma.has_app_access('antojo')`.
-- BD: esquema `antojo` en Guarnold Main. Tablas previstas: `docs/dominio.md`. ⊥ existe todavía.
+- BD: esquema `antojo` en Guarnold Main. Tablas, permisos & RPC: `docs/dominio.md`.
+- Escritura de lo comido: RPC `registrar_comida` | `guardar_comida`. Borrado total: `borrar_mis_datos`.
 - Sin lectura de datos de GuarNote.
 
 ## §V INVARIANTS
@@ -32,3 +33,5 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - V8: sugerencia ∈ `docs/evidencia.md`. ⊥ causalidad en textos.
 - V9: datos íntimos ⊥ en logs, errores ni analítica.
 - V10: borrar = borrado físico.
+- V11: crear|modificar dato personal → consentimiento vigente (`consintio()`), salvo `preferencias`. Borrar ⊥ lo exige.
+- V12: `registros.id` lo genera el cliente. Reintento ⊥ duplica & ⊥ pisa.

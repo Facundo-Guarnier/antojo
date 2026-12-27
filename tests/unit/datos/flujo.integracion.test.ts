@@ -1,0 +1,435 @@
+// @vitest-environment node
+import { existsSync, writeSync } from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  borrarAlimento,
+  buscarAlimentos,
+  guardarAlimento,
+  traerAlimentos,
+  type Alimento,
+} from '@/datos/alimentos'
+import { borrarComida, guardarComida, totalesDeComida, traerComidas } from '@/datos/comidas'
+import { consentimientoEnLaBase } from '@/datos/consentimiento'
+import { guardarDia, traerDia } from '@/datos/dias'
+import { nuevoId, type Intento } from '@/datos/escritura'
+import { exportarMisDatos } from '@/datos/mis-datos'
+import { borrarObjetivo, guardarObjetivo, objetivoVigente, traerObjetivos } from '@/datos/objetivos'
+import { guardarPreferencias, traerPreferencias } from '@/datos/preferencias'
+import {
+  borrarRegistro,
+  cambiarRegistro,
+  entradaDesdeComida,
+  entradaDesdeRegistro,
+  reemplazarRegistro,
+  registrar,
+  totalesDe,
+  traerRecientes,
+  traerRegistrosDelDia,
+} from '@/datos/registros'
+import { guardarSensacion, traerSensaciones } from '@/datos/sensaciones'
+import { diaLogico, sumarDias } from '@/lib/dia'
+import { parsearInstante } from '@/lib/fechas'
+import { aporte } from '@/lib/nutricion'
+
+/**
+ * Las funciones de `src/datos` contra la base local compartida, con la cuenta de demo `dev`.
+ *
+ *   npm run test:integracion
+ *
+ * Escribe solo en días de 1901 a 1903 y deshace todo: la cuenta es compartida, por eso no llama a `borrarMisDatos`.
+ */
+const ENTORNO = path.resolve(import.meta.dirname, '../../../../guarnold-id/tools/local/entorno.mjs')
+
+interface Entorno {
+  URL_LOCAL: string
+  ANON: string
+  USUARIOS_DEMO: { dev: { email: string; clave: string } }
+}
+
+const { conexion } = vi.hoisted(() => ({ conexion: { cliente: null as unknown } }))
+vi.mock('@/lib/supabase', () => ({
+  supabase: new Proxy(
+    {},
+    {
+      get(_vacio, nombre) {
+        const cliente = conexion.cliente as Record<string | symbol, unknown>
+        const valor = cliente[nombre]
+        return typeof valor === 'function' ? valor.bind(cliente) : valor
+      },
+    }
+  ),
+}))
+
+let entorno: Entorno | null = null
+async function porQueNo(): Promise<string | null> {
+  if (process.env.INTEGRACION !== '1') return 'falta INTEGRACION=1 (npm run test:integracion)'
+  if (!existsSync(ENTORNO)) return 'falta el repo guarnold-id al lado de este'
+  entorno = (await import(/* @vite-ignore */ pathToFileURL(ENTORNO).href)) as Entorno
+  try {
+    await fetch(`${entorno.URL_LOCAL}/auth/v1/health`, { signal: AbortSignal.timeout(5000) })
+    return null
+  } catch {
+    return `la base local no responde en ${entorno.URL_LOCAL}`
+  }
+}
+const motivo = await porQueNo()
+if (motivo) writeSync(2, `\nSALTEADO: integración de src/datos. Motivo: ${motivo}\n`)
+
+const BA = 'America/Argentina/Buenos_Aires'
+const DIA = '1902-03-10'
+const intento = (): Intento => ({ id: nuevoId(), en: new Date() })
+
+describe.skipIf(motivo !== null)(
+  `src/datos contra la base local${motivo ? ` (salteado: ${motivo})` : ''}`,
+  { timeout: 60_000 },
+  () => {
+    let c: SupabaseClient<any, 'antojo'> // eslint-disable-line @typescript-eslint/no-explicit-any
+    let cuenta: string
+    let alimentos: Alimento[]
+    let habiaPreferencias: {
+      ocultar_numeros: boolean
+      consentimiento_version: number | null
+    } | null
+
+    /** Lo de esta prueba, también lo que haya dejado una corrida cortada. */
+    async function limpiar() {
+      for (const tabla of ['registros', 'dias', 'sensaciones']) {
+        const r = await c.from(tabla).delete().gte('dia', '1901-01-01').lte('dia', '1903-12-31')
+        expect(r.error).toBeNull()
+      }
+      const objetivos = c.from('objetivos').delete()
+      const viejos = objetivos.gte('vigente_desde', '1901-01-01').lte('vigente_desde', '1903-12-31')
+      expect((await viejos).error).toBeNull()
+      expect((await c.from('comidas').delete().like('nombre', 'ZZ prueba%')).error).toBeNull()
+      expect((await c.from('alimentos').delete().like('nombre', 'ZZ prueba%')).error).toBeNull()
+    }
+
+    beforeAll(async () => {
+      const { URL_LOCAL, ANON, USUARIOS_DEMO } = entorno!
+      c = createClient(URL_LOCAL, ANON, {
+        db: { schema: 'antojo' },
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+      conexion.cliente = c
+      const { email, clave } = USUARIOS_DEMO.dev
+      const { data, error } = await c.auth.signInWithPassword({ email, password: clave })
+      expect(error).toBeNull()
+      cuenta = data.user!.id
+      const previas = await c
+        .from('preferencias')
+        .select('ocultar_numeros, consentimiento_version')
+        .maybeSingle()
+      expect(previas.error).toBeNull()
+      habiaPreferencias = previas.data
+      await limpiar()
+      await consentimientoEnLaBase.aceptar()
+      alimentos = await traerAlimentos()
+    }, 60_000)
+
+    afterAll(async () => {
+      if (!cuenta) return
+      await limpiar()
+      const r = habiaPreferencias
+        ? await c.from('preferencias').update(habiaPreferencias).eq('dueno', cuenta)
+        : await c.from('preferencias').delete().eq('dueno', cuenta)
+      expect(r.error).toBeNull()
+    }, 60_000)
+
+    const deCatalogo = (nombre: string) => {
+      const alimento = alimentos.find((a) => a.nombre === nombre && a.dueno === null)
+      if (!alimento) throw new Error(`Falta «${nombre}» en el catálogo local`)
+      return alimento
+    }
+
+    it('consentimiento y preferencias', async () => {
+      expect(await consentimientoEnLaBase.leer()).toBe(true)
+      await guardarPreferencias({ ocultar_numeros: true })
+      expect(await traerPreferencias()).toMatchObject({
+        ocultar_numeros: true,
+        consentimiento_version: 1,
+      })
+    })
+
+    it('el catálogo trae estado y porciones, y se busca sin acentos', () => {
+      const arroces = buscarAlimentos(alimentos, 'arroz')
+      expect(new Set(arroces.slice(0, 2).map((a) => a.estado))).toEqual(
+        new Set(['crudo', 'cocido'])
+      )
+      expect(deCatalogo('Huevo duro').porciones[0]).toMatchObject({ nombre: 'unidad', gramos: 50 })
+      expect(buscarAlimentos(alimentos, 'platano').map((a) => a.nombre)).toContain('Banana')
+    })
+
+    it('registrar, reintentar, leer totales, editar, reemplazar y borrar', async () => {
+      const arroz = deCatalogo('Arroz blanco, cocido')
+      const huevo = deCatalogo('Huevo duro')
+      const entrada = {
+        tipo: 'detallado' as const,
+        momento: 'cena' as const,
+        nombre: 'Arroz con huevo',
+        // Las 02:00 del 11 en UTC-3: día lógico 10.
+        comido_en: '1902-03-11T05:00:00Z',
+        zona: 'Etc/GMT+3',
+        items: [
+          { alimento_id: arroz.id, gramos: 150, cantidad: 1, porcion_nombre: 'plato' },
+          { alimento_id: huevo.id, gramos: 100, cantidad: 2, porcion_nombre: 'unidad' },
+        ],
+      }
+      const primero = intento()
+      expect(await registrar(entrada, primero)).toEqual({
+        id: primero.id,
+        dia: DIA,
+        repetido: false,
+      })
+      expect(await registrar(entrada, primero)).toMatchObject({ repetido: true })
+
+      const [guardado, ...otros] = await traerRegistrosDelDia(DIA)
+      expect(otros).toEqual([])
+      expect(guardado.items.map((i) => i.nombre)).toEqual([arroz.nombre, huevo.nombre])
+      const totales = totalesDe([guardado])
+      expect(totales.kcal).toEqual({ valor: 350, parcial: false, sinDato: 0 })
+      // La vista previa y lo que guarda la base son la misma cuenta.
+      expect(guardado.items[0]).toMatchObject(aporte(arroz, 150))
+
+      await registrar(
+        {
+          tipo: 'estimacion',
+          momento: 'cena',
+          nombre: 'Postre afuera',
+          tamano: 'chica',
+          comido_en: '1902-03-11T05:30:00Z',
+          zona: 'Etc/GMT+3',
+        },
+        intento()
+      )
+      const conEstimacion = await traerRegistrosDelDia(DIA)
+      expect(totalesDe(conEstimacion).kcal).toEqual({ valor: 350, parcial: true, sinDato: 1 })
+
+      await cambiarRegistro({ id: guardado.id, momento: 'colacion' })
+      const cambiado = (await traerRegistrosDelDia(DIA)).find((r) => r.id === guardado.id)!
+      expect(cambiado).toMatchObject({ momento: 'colacion', nombre: 'Arroz con huevo' })
+      expect(cambiado.items).toEqual(guardado.items)
+
+      const corregida = entradaDesdeRegistro(cambiado)
+      if (corregida.tipo !== 'detallado') throw new Error('Se esperaba un registro detallado')
+      corregida.items[0].gramos = 300
+      Object.assign(corregida, { comido_en: cambiado.comido_en, zona: cambiado.zona })
+      const segundo = intento()
+      expect(await reemplazarRegistro([guardado.id], corregida, segundo)).toMatchObject({
+        id: segundo.id,
+        repetido: false,
+      })
+      // Reintento del reemplazo completo: ni duplica ni falla porque el viejo ya no esté.
+      expect(await reemplazarRegistro([guardado.id], corregida, segundo)).toMatchObject({
+        repetido: true,
+      })
+      // Con una lista vieja en pantalla: no revive el que ya no está ni agrega otro.
+      await expect(reemplazarRegistro([guardado.id], corregida, intento())).rejects.toMatchObject({
+        motivo: 'no_existe',
+      })
+      const trasReemplazar = await traerRegistrosDelDia(DIA)
+      expect(trasReemplazar).toHaveLength(2)
+      expect(totalesDe(trasReemplazar).kcal.valor).toBe(545)
+
+      expect((await traerRecientes('colacion')).map((r) => r.id)).toContain(segundo.id)
+
+      await borrarRegistro(segundo.id)
+      expect((await traerRegistrosDelDia(DIA)).map((r) => r.nombre)).toEqual(['Postre afuera'])
+      await expect(borrarRegistro(segundo.id)).rejects.toMatchObject({ motivo: 'no_existe' })
+    })
+
+    it('alimento propio y comida habitual', async () => {
+      const id = nuevoId()
+      const [pote, taza] = [nuevoId(), nuevoId()]
+      const { fibra_g: _sinFibra, ...valores } = aporte(deCatalogo('Leche entera'), 100)
+      const alimento = {
+        ...valores,
+        fibra_g: null,
+        id,
+        nombre: 'ZZ prueba postre',
+        sinonimos: ['flancito'],
+        estado: 'listo' as const,
+        origen: 'etiqueta' as const,
+        porciones: [
+          { id: pote, nombre: 'pote', gramos: 90, predeterminada: true },
+          { id: taza, nombre: 'taza', gramos: 200, predeterminada: false },
+        ],
+      }
+      await guardarAlimento(alimento)
+      await guardarAlimento({ ...alimento, porciones: [alimento.porciones[0]] })
+      const propio = buscarAlimentos(await traerAlimentos(), 'flancito')[0]
+      expect(propio).toMatchObject({ id, dueno: cuenta, fibra_g: null })
+      expect(propio.porciones.map((p) => p.id)).toEqual([pote])
+
+      const comidaId = await guardarComida({
+        id: nuevoId(),
+        nombre: 'ZZ prueba merienda',
+        momento: 'merienda',
+        favorita: true,
+        ingredientes: [
+          { alimento_id: id, gramos: 180, cantidad: 2, porcion_id: pote },
+          { alimento_id: deCatalogo('Banana').id, gramos: 118 },
+        ],
+      })
+      const comida = (await traerComidas()).find((x) => x.id === comidaId)!
+      expect(comida.ingredientes.map((i) => i.porcion?.nombre ?? null)).toEqual(['pote', null])
+      const previstos = totalesDeComida(comida)
+      expect(previstos.fibra_g.parcial).toBe(true)
+
+      const entrada = entradaDesdeComida(comida, 'merienda')
+      const { dia } = await registrar(
+        { tipo: 'detallado', ...entrada, comido_en: '1902-05-01T20:00:00Z', zona: 'Etc/GMT+3' },
+        intento()
+      )
+      const registrados = await traerRegistrosDelDia(dia)
+      expect(totalesDe(registrados)).toEqual(previstos)
+      expect(registrados[0].items[0].porcion_nombre).toBe('pote')
+
+      await expect(borrarAlimento(id)).rejects.toMatchObject({ motivo: 'en_uso' })
+      await borrarComida(comidaId)
+      await borrarAlimento(id)
+      expect(totalesDe(await traerRegistrosDelDia(dia))).toEqual(previstos)
+    })
+
+    it('día, sensaciones y objetivos', async () => {
+      expect(await traerDia(DIA)).toMatchObject({ completo: false, sueno_horas: null })
+      await guardarDia({ dia: DIA, sueno_horas: 7.5, notas: 'inventada' })
+      await guardarDia({ dia: DIA, completo: true })
+      expect(await traerDia(DIA)).toMatchObject({
+        completo: true,
+        sueno_horas: 7.5,
+        notas: 'inventada',
+      })
+
+      await guardarSensacion({ dia: DIA, grupo: 'energia', valor: 3 })
+      await guardarSensacion({ dia: DIA, grupo: 'energia', valor: 4 })
+      await guardarSensacion({ dia: DIA, grupo: 'digestion', valor: 2 })
+      await guardarSensacion({ dia: DIA, grupo: 'digestion', valor: null })
+      expect(await traerSensaciones(DIA)).toEqual({ energia: 4, digestion: null, deseo: null })
+
+      const metas = { proteinas_g: null, carbohidratos_g: null, grasas_g: null, fibra_g: null }
+      await guardarObjetivo({ vigente_desde: '1902-01-01', kcal: 1900, ...metas })
+      await guardarObjetivo({ vigente_desde: '1902-06-01', kcal: 2100, ...metas })
+      await guardarObjetivo({ vigente_desde: '1902-06-01', kcal: 2200, ...metas })
+      const objetivos = await traerObjetivos()
+      expect(objetivoVigente(objetivos, DIA)?.kcal).toBe(1900)
+      const deJunio = objetivoVigente(objetivos, '1902-06-01')!
+      expect(deJunio.kcal).toBe(2200)
+      await borrarObjetivo(deJunio.id)
+      expect(objetivoVigente(await traerObjetivos(), '1902-06-01')?.kcal).toBe(1900)
+    })
+
+    it('la exportación pasa de 1000 filas sin perder ni repetir', async () => {
+      const filas = Array.from({ length: 402 }, (_, i) => sumarDias('1901-01-01', i)).flatMap(
+        (dia) => ['energia', 'digestion', 'deseo'].map((grupo) => ({ dia, grupo, valor: 3 }))
+      )
+      expect((await c.from('sensaciones').insert(filas)).error).toBeNull()
+      const conPorcion = {
+        id: nuevoId(),
+        nombre: 'ZZ prueba exportada',
+        sinonimos: [],
+        estado: 'listo' as const,
+        origen: 'manual' as const,
+        ...aporte(deCatalogo('Banana'), 100),
+        porciones: [{ id: nuevoId(), nombre: 'bocha', gramos: 60, predeterminada: true }],
+      }
+      await guardarAlimento(conPorcion)
+      const huevo = deCatalogo('Huevo duro')
+      await guardarComida({
+        id: nuevoId(),
+        nombre: 'ZZ prueba exportada',
+        momento: null,
+        favorita: false,
+        ingredientes: [
+          { alimento_id: huevo.id, gramos: 100, cantidad: 2, porcion_id: huevo.porciones[0].id },
+        ],
+      })
+      const todo = await exportarMisDatos(cuenta)
+      const { sensaciones, registros, registro_items } = todo
+      expect(todo.alimentos.map((a) => a.id)).toContain(conPorcion.id)
+      expect(todo.porciones.map((p) => p.id)).toContain(conPorcion.porciones[0].id)
+      expect(todo.objetivos.map((o) => o.vigente_desde)).toContain('1902-01-01')
+      // La porción es del catálogo, que no va en el archivo: sin su nombre no se entendería.
+      expect(todo.ingredientes).toContainEqual(
+        expect.objectContaining({ cantidad: 2, porcion: { nombre: 'unidad', gramos: 50 } })
+      )
+      const mias = sensaciones.filter((s) => s.dia < '1902-03-01')
+      expect(mias).toHaveLength(filas.length)
+      expect(new Set(sensaciones.map((s) => s.id)).size).toBe(sensaciones.length)
+      expect(registros.some((r) => r.nombre === 'Postre afuera')).toBe(true)
+      expect(registro_items.some((i) => i.nombre === 'Postre afuera' && i.kcal === null)).toBe(true)
+    })
+
+    it('un error de la base llega con su motivo', async () => {
+      const entrada = {
+        tipo: 'detallado' as const,
+        momento: 'cena' as const,
+        nombre: 'X',
+        comido_en: '1902-03-10T15:00:00Z',
+        zona: BA,
+      }
+      await expect(
+        registrar({ ...entrada, items: [{ alimento_id: nuevoId(), gramos: 1 }] }, intento())
+      ).rejects.toMatchObject({ motivo: 'alimento_no_disponible' })
+      await expect(guardarDia({ dia: DIA, sueno_horas: 30 })).rejects.toMatchObject({
+        motivo: 'dato_invalido',
+      })
+    })
+
+    it('diaLogico da lo mismo que antojo.dia_logico', async () => {
+      const zonas = [
+        BA,
+        'UTC',
+        'America/New_York',
+        'America/Santiago',
+        'Europe/Madrid',
+        'Asia/Kolkata',
+        'Asia/Tokyo',
+        'Australia/Lord_Howe',
+        'Pacific/Apia',
+        'Etc/GMT+12',
+      ]
+      // Alrededor de los cambios de hora de 2026 (EE. UU., Europa, Chile, Lord Howe) y del cambio de año.
+      const noches = ['2026-03-08', '2026-03-29', '2026-04-05', '2026-09-06', '2026-10-04']
+        .concat(['2026-10-25', '2026-11-01', '2027-01-01'])
+        .map((dia) => parsearInstante(`${dia}T00:00:00Z`)!.getTime())
+      // Cada 6 h 59 min 59 s durante tres días: cae a los dos lados del corte en todas las zonas.
+      const instantes = noches.flatMap((n) =>
+        Array.from({ length: 10 }, (_, i) => new Date(n - 86_400_000 + i * 25_199_000))
+      )
+      // Y el segundo exacto del corte de cada zona, con el anterior.
+      const casos = zonas.flatMap((zona) => {
+        const cortes = instantes.flatMap((instante) => {
+          let [antes, despues] = [instante.getTime() - 86_400_000, instante.getTime()]
+          const dia = diaLogico(new Date(despues), zona)
+          while (despues - antes > 1000) {
+            const medio = Math.floor((antes + despues) / 2000) * 1000
+            if (diaLogico(new Date(medio), zona) === dia) despues = medio
+            else antes = medio
+          }
+          return [new Date(antes), new Date(despues)]
+        })
+        return [...instantes, ...cortes].map((instante) => ({ zona, instante }))
+      })
+      const unicos = [
+        ...new Map(casos.map((x) => [`${x.zona} ${x.instante.toISOString()}`, x])).values(),
+      ]
+      const distintos: string[] = []
+      for (let i = 0; i < unicos.length; i += 50) {
+        await Promise.all(
+          unicos.slice(i, i + 50).map(async ({ zona, instante }) => {
+            const p_instante = instante.toISOString()
+            const { data, error } = await c.rpc('dia_logico', { p_instante, p_zona: zona })
+            expect(error).toBeNull()
+            const mio = diaLogico(instante, zona)
+            if (data !== mio) distintos.push(`${zona} ${p_instante}: base ${data}, app ${mio}`)
+          })
+        )
+      }
+      expect(distintos).toEqual([])
+      expect(unicos.length).toBeGreaterThan(1000)
+    })
+  }
+)

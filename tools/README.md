@@ -14,6 +14,7 @@ local changes: `guarnold-hub/base-proyectos/docs/guides/registro-de-ui.md`.
 | Folder | What it gives you | Copy into |
 |---|---|---|
 | `analitica/` | Product metrics w/ the privacy rule **enforced by types** + the funnel-completeness test | `src/analitica/` |
+| `catalogo/` | Propio de Antojo, no se copia: trae valores de USDA y genera la migración del catálogo de alimentos. 🔗 `docs/catalogo.md` | — |
 | `edge/` | The test that keeps an edge function w/ `verify_jwt = false` from being callable by anyone | `tests/unit/scripts/` |
 | `e2e/` | Playwright config (Mode B) + the interactive exploration harness (Mode A) | root + `tools/e2e/` |
 | `errores/` | Error reporter that **redacts** JWTs, tokens and emails before sending + the classifier that turns a query error into the cause `estado-error` shows | `src/errores/` + `src/lib/` |

@@ -1,12 +1,94 @@
-import { SelectorTema } from '@/components/selector-tema'
+import { QueryClientProvider } from '@tanstack/react-query'
+import type { ComponentType } from 'react'
+import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router-dom'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { PantallaCargando, PantallaSinConfigurar } from '@/components/sesion/PantallasDeEspera'
+import { ProveedorSesion } from '@/components/sesion/ProveedorSesion'
+import { Puertas } from '@/components/sesion/Puertas'
+import { ErrorDePantalla } from '@/components/shell/ErrorDePantalla'
+import { conLimites } from '@/components/shell/limites'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { consentimientoEnLaBase } from '@/datos/consentimiento'
+import { VARIABLES_FALTANTES } from '@/lib/configuracion'
+import { clienteDeConsultas } from '@/lib/consultas'
 
-/** Pantalla provisoria: se reemplaza por las rutas y el shell en la etapa 1 (plans/PRIMERA-VERSION-2026-12.md). */
+/** Una pantalla que se descarga recién al entrar. */
+const alEntrar = (cargar: () => Promise<{ default: ComponentType }>) => async () => ({
+  Component: (await cargar()).default,
+})
+
+const RUTAS: RouteObject[] = [
+  {
+    hydrateFallbackElement: <PantallaCargando />,
+    // Si no se pudo bajar una pantalla sin shell, el error se ve solo.
+    errorElement: <ErrorDePantalla />,
+    children: [
+      { path: '/entrar', lazy: alEntrar(() => import('@/paginas/Entrar')) },
+      {
+        element: (
+          <Puertas consentimiento={consentimientoEnLaBase}>
+            <Outlet />
+          </Puertas>
+        ),
+        children: [
+          {
+            // En diferido: quien todavía no entró no lo baja. Se pide a la vez que la pantalla, no después.
+            lazy: async () => ({
+              Component: (await import('@/components/shell/ShellAntojo')).ShellAntojo,
+            }),
+            children: conLimites([
+              { path: '/', lazy: alEntrar(() => import('@/paginas/Hoy')) },
+              { path: '/comidas', lazy: alEntrar(() => import('@/paginas/Comidas')) },
+              {
+                path: '/comidas/nueva',
+                lazy: alEntrar(() => import('@/paginas/comidas/habituales/PaginaDeComida')),
+              },
+              {
+                path: '/comidas/:id',
+                lazy: alEntrar(() => import('@/paginas/comidas/habituales/PaginaDeComida')),
+              },
+              {
+                path: '/comidas/alimentos/nuevo',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaEditarAlimento')),
+              },
+              {
+                path: '/comidas/alimentos/:id',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaDeAlimento')),
+              },
+              {
+                path: '/comidas/alimentos/:id/editar',
+                lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaEditarAlimento')),
+              },
+              { path: '/ajustes', lazy: alEntrar(() => import('@/paginas/Ajustes')) },
+              {
+                path: '/ajustes/objetivos',
+                lazy: alEntrar(() => import('@/paginas/ajustes/PaginaDeObjetivos')),
+              },
+              { path: '*', lazy: alEntrar(() => import('@/paginas/NoExiste')) },
+            ]),
+          },
+        ],
+      },
+    ],
+  },
+]
+
+const router = createBrowserRouter(RUTAS)
+
 export default function App() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-2 bg-surface p-6 text-on-surface">
-      <h1 className="text-m3-headline-md">Antojo</h1>
-      <p className="text-m3-body-lg text-on-surface-variant">Todavía no hay nada para usar.</p>
-      <SelectorTema flotante />
-    </main>
+    <ErrorBoundary nombre="raiz">
+      {VARIABLES_FALTANTES.length > 0 ? (
+        <PantallaSinConfigurar faltantes={VARIABLES_FALTANTES} />
+      ) : (
+        <QueryClientProvider client={clienteDeConsultas}>
+          <TooltipProvider>
+            <ProveedorSesion>
+              <RouterProvider router={router} />
+            </ProveedorSesion>
+          </TooltipProvider>
+        </QueryClientProvider>
+      )}
+    </ErrorBoundary>
   )
 }
