@@ -21,11 +21,12 @@ The filename in `migrations/` **IS** the real `version`. ⊥ rename it.
 
 ## One road to the cloud
 
-An agent ⊥ writes to the cloud: ⊥ `apply_migration` against any cloud project. **Prod is read-only through the MCP**; dev and tests run on the **local stack in Docker on the server** (`supa start`).
+An agent ⊥ writes to the cloud: ⊥ `apply_migration` against any cloud project. **Prod is read-only through the MCP**; dev and tests run in Docker on the server.
 
 | Step | How |
 |---|---|
-| Dev and tests | the **ephemeral local stack** (`supa start`, `supa db reset`, `supa test db`) |
+| Dev and tests | la base compartida de `../guarnold-id` (`npm run db:compartido` allá); Antojo ⊥ tiene stack propio |
+| Probar un borrador | `node tools/scripts/probar-borrador.mjs <desc>` (base descartable, abajo) |
 | Draft → `migrations/` | `node tools/deploy/promover-migracion.mjs <desc>`: UTC now, always after the latest local |
 | Reaches prod | **CI on merge to `main`** (`desplegar-supabase.yml`) |
 
@@ -97,10 +98,27 @@ An agent has dev and nothing else. A migration is the ONE artifact that crosses 
 ## Flow
 1. **Write** `supabase/migrations-draft/<desc>.sql`. ⊥ create it in `migrations/` by hand.
 2. Edit SQL. (Optional: the `revisor-migraciones` agent + hook.)
-3. **Test it locally**: copy it to the local stack and run it (`supa db reset`, `supa test db`).
+3. **Probarlo** en una base descartable (abajo).
 4. **Promote**: `node tools/deploy/promover-migracion.mjs <desc>` → `migrations/<version>_<desc>.sql`. Commit.
 5. The CI applies it to prod when the PR reaches `main`.
 6. No MCP configured for the repo yet → prod ⊥ touched; the migration stays as a file.
+
+### Probar un borrador
+
+Desde la raíz de antojo:
+
+```bash
+node tools/scripts/probar-borrador.mjs <desc>
+node tools/scripts/probar-borrador.mjs <desc> --sql supabase/tests/permisos.sql
+```
+
+`<desc>` es el nombre del borrador sin `.sql`. El script arma una carpeta temporal fuera del repo, corre
+`supa db start` (base nueva: todas las migraciones desde cero y el borrador al final), corre el `--sql` y
+apaga. No toca la base compartida. Sale con código 1 si falla una migración o el SQL.
+
+- La base arranca **sin datos ni usuarios**: el `--sql` crea los suyos. Las pruebas de `supabase/tests/` ya lo hacen.
+- Una tabla nueva hace fallar `permisos.sql` hasta que la prueba la cubra. Es a propósito.
+- Necesita `supa` y unos 1300 MB libres en el server. Si ya hay otra prueba corriendo, no la toca.
 
 ### If it fails
 **The draft stays INTACT** — that's why the file is written before being promoted: so there's somewhere

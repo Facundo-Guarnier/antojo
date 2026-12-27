@@ -95,7 +95,7 @@ Las reglas de entornos están en el bloque común. Acá, lo que se aplica al tra
 - `execute_sql` es para datos y lectura. El DDL va por migración.
 - Prohibido contra la nube, para todos: `supabase db push`, `supabase link`, `supabase migration new` y `supabase functions deploy`. La migración nueva se crea con `supa migration new` o como borrador (skill `db-new-migrations`).
 - Para saber cómo **está** algo hoy, consultar la base (`list_tables`, `pg_policies`, `pg_proc`) en local o, para producción, por el MCP de solo lectura; no sumar migraciones de cabeza.
-- Migración nueva: borrador en `supabase/migrations-draft/<descripcion>.sql` sin timestamp, se prueba en local (`supa db reset`) y se promueve con `tools/deploy/promover-migracion.mjs`. Detalle en `guarnold-hub/base-proyectos/docs/guides/supabase-entornos-y-migraciones.md`.
+- Migración nueva: borrador en `supabase/migrations-draft/<descripcion>.sql` sin timestamp, se prueba con `node tools/scripts/probar-borrador.mjs <descripcion>` (base descartable, `MIGRATIONS.md`; `supa db reset` no sirve, el repo no tiene stack propio) y se promueve con `tools/deploy/promover-migracion.mjs`. Detalle en `guarnold-hub/base-proyectos/docs/guides/supabase-entornos-y-migraciones.md`.
 - Edge functions: el archivo `supabase/functions/<slug>/index.ts` del repo es la única fuente de verdad. Ningún cambio se despliega sin escribirlo en ese archivo, en el mismo commit. Prod recibe las funciones por CI al mergear a `main`.
 - `Permission denied (publickey)` no es el server caído: es la clave. No se tocan claves; se avisa al owner. Un stack sin uso se apaga solo a las 2 h y conserva los datos: `supa start` de nuevo. Más en `docs/docker-en-el-server.md` del hub (cómo encontrar el hub: sección «Memoria»).
 
@@ -177,7 +177,7 @@ es la fuente de verdad: un repo puede estar atrasado, nunca adelantado. Cada rep
 - `cavekit-plan`: discovery → `plans/NOMBRE-AAAA-MM.md` (QUÉ y PORQUÉ).
 - `cavekit-spec`: único mutador de `SPEC.md` y del contenido de las tareas en GuarNote (CÓMO). Con `bug:` registra el error y su invariante.
 - `cavekit-build`: implementa la tarea activa (planifica, ejecuta, valida; ante un fallo, registra el bug con `cavekit-spec`).
-- `db-new-migrations`: migraciones atómicas de Supabase (probadas en local, promovidas y aplicadas por el CI).
+- `db-new-migrations`: migraciones atómicas de Supabase (probadas en local, promovidas y aplicadas por el CI). Acá, su paso «probar en local» es `probar-borrador` (`MIGRATIONS.md`), no `supa db reset`.
 - `supabase`: referencia de Supabase (productos, RLS, CLI, errores).
 - `testing`: tests Vitest desde los criterios de aceptación y la §V de la tarea. Sin tests triviales.
 - `multilayer-flow-verification`: auditoría de flujos en tres capas (UI, permisos, backend) antes de liberar un módulo.
