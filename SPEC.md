@@ -35,3 +35,6 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - V10: borrar = borrado físico.
 - V11: crear|modificar dato personal → consentimiento vigente (`consintio()`), salvo `preferencias`. Borrar ⊥ lo exige.
 - V12: `registros.id` lo genera el cliente. Reintento ⊥ duplica & ⊥ pisa.
+- V13: «comida» se deduce de `registros.plan_id` (único). `plan` solo guarda `salteada`. Día pasado sin respuesta = sin registrar, ⊥ salteada.
+- V14: evento fuera de su pantalla → marca neutra. ⊥ tipo, nombre ni criterios en Hoy, Semana, URL ni título.
+- V15: catálogo: SQL generado desde `tools/catalogo/`, ⊥ a mano. Dudoso → `sin_revisar`.

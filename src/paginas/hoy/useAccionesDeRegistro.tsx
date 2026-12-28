@@ -17,7 +17,15 @@ import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
 import { ETIQUETA_DEL_MOMENTO } from '@/paginas/comidas/momentos'
 
 /** Cuánto vale un «Repetir ahora» que falló: tocarlo de nuevo enseguida es un reintento, y más tarde es otra comida. */
-const VIGENCIA_DEL_INTENTO = 5 * 60_000
+export const VIGENCIA_DEL_INTENTO = 5 * 60_000
+
+/** `delPlan`: resolvió una comida planeada, que al deshacer vuelve a quedar sin responder. */
+export type AvisarRegistrado = (
+  registrado: Registrado,
+  nombre: string,
+  momento: Momento,
+  delPlan?: boolean
+) => void
 
 interface Repeticion {
   intento: Intento
@@ -33,19 +41,23 @@ export function useAccionesDeRegistro(hoy: string) {
   /** Por registro, el que falló: la respuesta pudo perderse después de guardarlo. */
   const fallidas = useRef(new Map<string, Repeticion>())
 
-  async function deshacer(id: string, nombre: string) {
+  async function deshacer(id: string, nombre: string, delPlan: boolean) {
     try {
       await borrarEnLaBase(id)
-      avisar(`Deshecho: «${nombre}» ya no está.`)
+      avisar(
+        delPlan
+          ? `Deshecho: «${nombre}» ya no está y lo planeado vuelve a quedar sin responder.`
+          : `Deshecho: «${nombre}» ya no está.`
+      )
     } catch (error) {
       toast.error(`No se pudo deshacer: «${nombre}» sigue registrado. ${mensajeDeFallo(error)}`)
     }
   }
 
-  function avisarRegistrado({ id, dia }: Registrado, nombre: string, momento: Momento) {
+  const avisarRegistrado: AvisarRegistrado = ({ id, dia }, nombre, momento, delPlan = false) => {
     const donde = `${nombreDelDia(dia, hoy)}, ${ETIQUETA_DEL_MOMENTO[momento].toLowerCase()}`
     avisar(`Registraste «${nombre}» (${donde}).`, {
-      action: { label: 'Deshacer', onClick: () => void deshacer(id, nombre) },
+      action: { label: 'Deshacer', onClick: () => void deshacer(id, nombre, delPlan) },
     })
   }
 

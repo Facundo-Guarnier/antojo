@@ -21,13 +21,14 @@ export type Comida = Pick<Fila<'comidas'>, 'id' | 'nombre' | 'favorita' | 'archi
   ingredientes: Ingrediente[]
 }
 
+export const COLUMNAS_DE_LA_COMIDA =
+  `id, nombre, favorita, archivada_en, momento, ingredientes(id, alimento_id, porcion_id, cantidad, gramos, orden, alimento:alimentos!ingredientes_alimento_id_fkey(${COLUMNAS_DEL_ALIMENTO}), porcion:porciones(nombre, gramos))` as const
+
 async function leerComidas(archivadas: boolean): Promise<Comida[]> {
   const filas = await traerTodo((desde, hasta) =>
     base
       .from('comidas')
-      .select(
-        `id, nombre, favorita, archivada_en, momento, ingredientes(id, alimento_id, porcion_id, cantidad, gramos, orden, alimento:alimentos!ingredientes_alimento_id_fkey(${COLUMNAS_DEL_ALIMENTO}), porcion:porciones(nombre, gramos))` as const
-      )
+      .select(COLUMNAS_DE_LA_COMIDA)
       .filter('archivada_en', archivadas ? 'not.is' : 'is', null)
       .order('favorita', { ascending: false })
       .order('nombre')
@@ -105,7 +106,8 @@ export async function borrarComida(id: string): Promise<void> {
   await exigirAlguna(base.from('comidas').delete().eq('id', id).select('id'))
 }
 
-const invalida = (c: string) => [claves.comidas(c)]
+/** Lo planeado muestra el nombre y los valores de su comida. */
+const invalida = (c: string) => [claves.comidas(c), claves.plan(c)]
 
 export function useGuardarComida() {
   const conIntento = useIntentos()
@@ -121,5 +123,5 @@ export const useArchivarComida = () => useEscritura(archivarComida, { invalida }
 /** Lo ya registrado con ella queda. */
 export const useBorrarComida = () =>
   useEscritura(borrarComida, {
-    invalida: (c) => [claves.comidas(c), claves.registros(c), claves.recientes(c)],
+    invalida: (c) => [claves.comidas(c), claves.registros(c), claves.recientes(c), claves.plan(c)],
   })

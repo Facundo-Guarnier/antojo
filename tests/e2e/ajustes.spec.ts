@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { filasDe, sql } from './apoyo/cuentas'
 import {
+  abrirPlanear,
   abrirRegistrar,
   anotarAOjo,
   cargarDeTodo,
@@ -8,8 +9,11 @@ import {
   crearHabitual,
   datoDelResumen,
   empezar,
+  enLaSemana,
   irA,
+  planearAOjo,
   registrado,
+  tarjetaDeHoy,
   titulo,
 } from './apoyo/pasos'
 import { expect, test } from './apoyo/prueba'
@@ -39,6 +43,9 @@ test('ocultar los números los saca de todos lados, también al recargar', async
   await irA(page, 'Hoy')
   await anotarAOjo(page, 'Empanadas', '450')
   await expect(page.getByText(/kcal/).first()).toBeVisible()
+  await irA(page, 'Semana')
+  await planearAOjo(page, 'Sopa planeada', '180')
+  await expect(tarjetaDeHoy(page).getByText(/180 kcal/)).toBeVisible()
   await page.goto('/ajustes/objetivos')
   await page.getByLabel(/^Calorías/).fill('2000')
   await page.getByRole('button', { name: 'Guardar objetivos' }).click()
@@ -54,6 +61,12 @@ test('ocultar los números los saca de todos lados, también al recargar', async
   await sinNumeros()
   const hoja = await abrirRegistrar(page, 'A ojo')
   await expect(hoja.getByLabel('Qué comiste')).toBeVisible()
+  await sinNumeros()
+
+  await page.goto('/semana')
+  await expect(enLaSemana(page, 'Sopa planeada')).toBeVisible()
+  await sinNumeros()
+  await (await abrirPlanear(page, 'A ojo')).getByLabel('Qué comida').waitFor()
   await sinNumeros()
 
   await page.goto('/comidas')
@@ -89,6 +102,8 @@ test('exportar baja un archivo con todo lo propio', async ({ page, cuenta }) => 
     registros: [{ nombre: 'Empanadas', tipo: 'estimacion' }],
     registro_items: [{ nombre: 'Empanadas', kcal: null }],
     dias: [{ completo: true, notas: 'Una nota mía.' }],
+    plan: [{ nombre: 'Sopa planeada', kcal: 180, salteada: false }],
+    eventos: [{ tipo: 'reunion', criterios: ['liviano'] }],
     preferencias: [{ consentimiento_version: 1 }],
   })
   for (const [tabla, filas] of Object.entries(filasDe(cuenta))) {

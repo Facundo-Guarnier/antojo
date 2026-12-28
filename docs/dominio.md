@@ -1,13 +1,13 @@
 # Dominio y modelo de datos
 
-La etapa 1 ya está en la base: esquema `antojo`, migración `antojo_esquema`. Lo de las etapas 2 y 3 es previsto.
+Las etapas 1 y 2 ya están en las migraciones del esquema `antojo`. Lo de la etapa 3 es previsto.
 
 ## Conceptos
 
 - **Alimento**: valores por 100 g, estado (crudo o cocido) y origen del dato. Los del catálogo son comunes; los propios, de cada persona.
 - **Porción**: medida casera de un alimento (unidad, taza, plato, cucharada) y su peso en gramos.
 - **Comida habitual o receta**: conjunto de ingredientes que se reutiliza. Las recetas llegan en la etapa 3.
-- **Plan**: lo que se piensa comer, por día y momento.
+- **Plan**: lo que se piensa comer, por día y momento. Es una comida habitual, o un nombre a ojo.
 - **Registro**: lo que se comió. Guarda una copia de sus nutrientes.
 - **Estimación rápida**: comida de afuera, con nombre, tamaño y calorías opcionales. Lo que no se sabe queda sin dato.
 - **Evento**: una cita, reunión o entrenamiento, con criterios propios («liviano», «sin ajo») y un «¿cómo salió?» posterior.
@@ -25,16 +25,21 @@ No es el ánimo de GuarNote: acá se anota cómo cayó la comida. Las dos apps n
 | `comidas`, `ingredientes` | Comidas habituales y, después, recetas | 1 |
 | `registros`, `registro_items` | Lo comido y la copia de lo que aportó cada cosa | 1 |
 | `dias` | Día completo, horas y calidad de sueño, notas. Una fila por persona y día | 1 |
-| `sensaciones` | Valor de 1 a 5 por día y grupo (`energia`, `digestion`, `deseo`). Por evento, en la etapa 2 | 1 |
+| `sensaciones` | Valor de 1 a 5 por día y grupo (`energia`, `digestion`, `deseo`). Las de un evento van en `eventos` | 1 |
 | `objetivos` | Metas cargadas a mano, con `vigente_desde` | 1 |
 | `preferencias` | Ocultar números y versión del consentimiento aceptado | 1 |
-| `plan` (prevista) | Comidas planificadas y salteadas | 2 |
-| `eventos` (prevista) | Propósito, criterios y resultado | 2 |
+| `plan` | Comidas planeadas y si se saltearon. `comida_id` si es una habitual; si no, nombre, tamaño y calorías a ojo | 2 |
+| `eventos` | Tipo, día, hora, criterios y «¿cómo salió?», con sus sensaciones de 1 a 5 | 2 |
 | `tandas`, `listas` (previstas) | Cocina y compras | 3 |
 
 - **Nutrientes**: `kcal`, `proteinas_g`, `carbohidratos_g`, `grasas_g`, `fibra_g`, `sodio_mg`, `calcio_mg` y `hierro_mg`.
 - **Momentos**: `desayuno`, `almuerzo`, `merienda`, `cena` y `colacion`. En un registro es obligatorio; en una comida, no.
 - **`registros.dia`** lo calcula la base desde `comido_en` y `zona`; lo que mande el cliente se pisa.
+- **Tipos de evento**: `cita`, `intimo`, `reunion`, `entrenamiento`, `exigente` y `otro`. `encuentro` (calidad del encuentro) solo
+  existe en `cita` e `intimo`.
+- **`registros.plan_id`** dice qué comida planeada se resolvió con ese registro, haya sido esa u otra cosa. Hay uno solo por planeada:
+  confirmarla dos veces devuelve el primero.
+- **Al borrar un evento o una comida**, lo planeado queda, sin esa referencia.
 - **Un ítem registrado no se edita**: `reemplazar_registro` cambia el registro por otro, con un `id` nuevo. También para el
   nombre de una estimación, que está copiado en su ítem.
 - **Un alimento en uso en una comida no se puede borrar** (error `23503`): se archiva.
@@ -74,16 +79,17 @@ base. Si cambia el texto, una migración sube `consentimiento_version_vigente()`
 ```
 
 - `gramos` es el total del ítem, no el de una porción. Los nutrientes los calcula la base: si el cliente los manda, se ignoran.
+- `plan_id`, opcional, ata el registro a una comida planeada. Si ya tenía uno, se devuelve ese con `repetido: true`.
 - Una estimación lleva `"tipo": "estimacion"`, sin `items`, con `tamano` (`chica`, `normal`, `grande`) y `kcal` opcionales.
 
 `reemplazar_registro` recibe en `viejos` el original y los `id` de intentos anteriores que quizás se guardaron. Si no existe
-ninguno y `p` tampoco se había guardado, falla con `no_existe`: se borró o se corrigió desde otro lado.
+ninguno y `p` tampoco se había guardado, falla con `no_existe`: se borró o se corrigió desde otro lado. El nuevo conserva el `plan_id`.
 
 `guardar_comida` recibe `{id?, nombre, momento?, favorita?, ingredientes: [{alimento_id, gramos, cantidad?, porcion_id?}]}`.
 Reemplaza la lista entera de ingredientes. Si una porción ya no existe, el ingrediente queda con sus gramos y sin porción. Se archiva cambiando `archivada_en` en la tabla.
 
 Errores con nombre, en el mensaje: `sin_acceso` y `sin_consentimiento` (código `42501`); `falta_id`, `id_en_uso`,
-`items_invalidos`, `ingredientes_invalidos`, `alimento_no_disponible` y `no_existe` (código `22023`).
+`items_invalidos`, `ingredientes_invalidos`, `alimento_no_disponible`, `plan_no_disponible` y `no_existe` (código `22023`).
 
 Las pruebas están en `supabase/tests/` y se corren con `INTEGRACION=1 npx vitest run tests/integracion`, con la base compartida
 de `guarnold-id` prendida.

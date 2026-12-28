@@ -20,6 +20,8 @@ export async function exportarMisDatos(cuenta: string) {
     dias,
     sensaciones,
     objetivos,
+    eventos,
+    plan,
   ] = await Promise.all([
     traerTodo((d, h) => base.from('preferencias').select('*').order('dueno').range(d, h)),
     traerTodo((d, h) =>
@@ -48,6 +50,8 @@ export async function exportarMisDatos(cuenta: string) {
     traerTodo((d, h) => base.from('dias').select('*').order('dia').range(d, h)),
     traerTodo((d, h) => base.from('sensaciones').select('*').order('id').range(d, h)),
     traerTodo((d, h) => base.from('objetivos').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('eventos').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('plan').select('*').order('id').range(d, h)),
   ])
   return {
     app: 'antojo' as const,
@@ -63,6 +67,8 @@ export async function exportarMisDatos(cuenta: string) {
     dias,
     sensaciones,
     objetivos,
+    eventos,
+    plan,
   }
 }
 export type Exportacion = Awaited<ReturnType<typeof exportarMisDatos>>

@@ -191,7 +191,8 @@ export async function borrarAlimento(id: string): Promise<void> {
   await exigirAlguna(base.from('alimentos').delete().eq('id', id).select('id'))
 }
 
-const invalida = (c: string) => [claves.alimentos(c), claves.comidas(c)]
+/** El plan calcula con los valores de cada alimento. */
+const invalida = (c: string) => [claves.alimentos(c), claves.comidas(c), claves.plan(c)]
 
 export const useGuardarAlimento = () => useEscritura(guardarAlimento, { invalida })
 export const useArchivarAlimento = () => useEscritura(archivarAlimento, { invalida })

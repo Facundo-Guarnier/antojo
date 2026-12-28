@@ -3,41 +3,45 @@
 Qué puede sugerir la app, con qué respaldo, y qué no puede prometer. Relevado el 2026-12-26 por agentes de IA; muchas fuentes se
 leyeron solo como resumen. **Antes de mostrar una regla en la app hay que abrir su fuente.** No reemplaza un consejo médico.
 
+El 2026-12-28 otro agente abrió las fuentes de todas las «Reglas utilizables» (muchas, solo el resumen) y suavizó las frases que decían
+más que el estudio. Las que muestra la app están en `src/lib/sugerencias.ts`, con el mismo texto. Todavía no se muestran la de acidez
+(no hay dónde anotarla), la de la semana ni la de seguimiento (etapa 4).
+
 **Lo central:** no apareció ninguna comida puntual que mejore el deseo o la respuesta sexual esa noche.
 
 ## Reglas utilizables
 
 ### Noche íntima
 
-> Si vas a cenar antes, probá una porción moderada, sin mucha fritura ni salsas pesadas, y dejá un rato para bajar la comida. Es por comodidad: no hay ninguna comida que en una noche mejore el deseo o la respuesta sexual.
+> Si vas a cenar antes, por comodidad podés elegir una porción moderada, sin mucha fritura ni salsas pesadas, y dejar un rato para bajar la comida. No es para mejorar el deseo ni la respuesta sexual: no encontramos ninguna comida que lo haga en una noche.
 
 - **Cuándo:** 2 a 4 h (criterio práctico, no medido)
 - **Evidencia:** Débil. Agudo. Más grasa, calorías y fibra enlentecen el vaciado del estómago; la comodidad no se midió. Adultos sanos, grupos de 6 a 25 personas.
-- **Fuente:** PMID 7615267; PMID 38220385; PMID 7202976
+- **Fuentes abiertas (2026-12-28):** [7615267](https://pubmed.ncbi.nlm.nih.gov/7615267/); [38220385](https://pubmed.ncbi.nlm.nih.gov/38220385/); [7202976](https://pubmed.ncbi.nlm.nih.gov/7202976/); [28805239](https://pubmed.ncbi.nlm.nih.gov/28805239/)
 
 ### Noche íntima o cita
 
-> Si no tomás alcohol, no hace falta que empieces. Si tomás, mejor poco: puede hacerte sentir más suelto o suelta, pero en cantidad tiende a bajar la respuesta física.
+> Si no tomás alcohol, no hace falta que empieces. Si tomás, mejor poco: en algunos estudios, en cantidad, bajó la respuesta física.
 
 - **Cuándo:** Durante la cena y la noche
-- **Evidencia:** Moderada, con efectos chicos y resultados mixtos. Agudo. Adultos jóvenes en laboratorio: en mujeres bajó con 0,10 % de alcohol en sangre y no con 0,08 %; en hombres los resultados varían entre 0,05 y 0,10 %.
-- **Fuente:** PMID 21439287; PMID 17115874; PMID 4660; PMID 18431618
+- **Evidencia:** Moderada, con efectos chicos y resultados mixtos. Agudo. Adultos jóvenes en laboratorio: en mujeres bajó con 0,10 % de alcohol en sangre y no con 0,08 %; en hombres los resultados se contradicen.
+- **Fuentes abiertas (2026-12-28):** [21439287](https://pubmed.ncbi.nlm.nih.gov/21439287/); [PMC3164266](https://pmc.ncbi.nlm.nih.gov/articles/PMC3164266/); [4660](https://pubmed.ncbi.nlm.nih.gov/4660/); [PMC3571090](https://pmc.ncbi.nlm.nih.gov/articles/PMC3571090/)
 
 ### Cita
 
-> Si te preocupa el aliento, hoy dejá afuera el ajo crudo. Lavarte los dientes ayuda, pero una parte del olor viene de la digestión y puede durar horas. Si ya comiste ajo, manzana cruda, lechuga o menta pueden atenuarlo un poco.
+> Si te preocupa el aliento, hoy podés dejar afuera el ajo: parte del olor viene de la digestión y puede durar horas, así que cepillarte quizás no alcance. Si ya comiste, manzana cruda, lechuga cruda o menta fresca enseguida después pueden atenuarlo un poco.
 
-- **Cuándo:** Desde el mismo día; puede durar casi 24 h
+- **Cuándo:** El mismo día. Para atenuarlo, enseguida después de comer ajo
 - **Evidencia:** Moderada para el origen del olor (5 personas). Débil para atenuarlo: medido con instrumentos hasta 60 min. Agudo.
-- **Fuente:** PMID 9950816; PMID 27649517; PMID 20722910
+- **Fuentes abiertas (2026-12-28):** [9950816](https://pubmed.ncbi.nlm.nih.gov/9950816/); [27649517](https://pubmed.ncbi.nlm.nih.gov/27649517/); [20722910](https://pubmed.ncbi.nlm.nih.gov/20722910/)
 
 ### Cita, reunión o noche íntima
 
-> Hoy no es el día para estrenar comidas. Si en tus anotaciones algo coincidió con gases o hinchazón (legumbres, cebolla, lácteos, golosinas sin azúcar, gaseosas), dejalo para otro día. Si nunca te cayó mal, no hace falta evitarlo.
+> Hoy quizás no sea el día para estrenar comidas. Si en tus anotaciones algo coincidió con gases o hinchazón (por ejemplo legumbres, lácteos, golosinas sin azúcar o gaseosas), podés dejarlo para otro día; si nunca te cayó mal, no hace falta evitarlo.
 
 - **Cuándo:** El mismo día
-- **Evidencia:** Débil para el uso por evento; se apoya en el registro personal. Con porotos, menos de la mitad notó más gases la primera semana y fue bajando. Adultos de ambos sexos.
-- **Fuente:** PMID 22104320; PMID 27746233; https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/symptoms-causes
+- **Evidencia:** Débil para el uso por evento; se apoya en el registro personal. Con porotos, la mitad o menos notó más gases la primera semana y fue bajando. Adultos de ambos sexos.
+- **Fuentes abiertas (2026-12-28):** [PMC3228670](https://pmc.ncbi.nlm.nih.gov/articles/PMC3228670/); [27746233](https://pubmed.ncbi.nlm.nih.gov/27746233/); [symptoms-causes](https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/symptoms-causes); [eating-diet-nutrition](https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/eating-diet-nutrition)
 
 ### Cualquier noche, solo si registraste acidez
 
@@ -45,15 +49,15 @@ leyeron solo como resumen. **Antes de mostrar una regla en la app hay que abrir 
 
 - **Cuándo:** 2 a 3 h antes de acostarse
 - **Evidencia:** Débil: recomendación condicional con evidencia baja. Adultos con reflujo, ambos sexos.
-- **Fuente:** PMID 34807007 (PMC8754510)
+- **Fuentes abiertas (2026-12-28):** [PMC8754510](https://pmc.ncbi.nlm.nih.gov/articles/PMC8754510/)
 
 ### Mañana exigente: cafeína del día anterior
 
-> Si mañana necesitás estar bien, tomá el último café temprano. Uno chico a la tarde suele molestar poco, pero mucha cafeína junta puede afectar el sueño hasta 12 horas después, aunque no lo notes.
+> Si mañana necesitás estar bien, tomá el último café temprano. Con uno chico los estudios no coinciden en cuántas horas dejar, y mucha cafeína junta puede afectar el sueño incluso 12 horas después, aunque no lo notes.
 
-- **Cuándo:** Café chico (unos 100 mg): entre 4 y 9 h antes de dormir según el estudio. Dosis alta (400 mg): más de 12 h
+- **Cuándo:** Café chico (unos 100 mg): entre 4 y 9 h antes de dormir según el estudio. Dosis alta (400 mg): 12 h o más
 - **Evidencia:** Moderada. Agudo. Ensayo en 23 hombres jóvenes y metaanálisis de 24 estudios que no coinciden en el margen exacto.
-- **Fuente:** PMID 39377163; PMID 36870101; https://www.efsa.europa.eu/en/topics/topic/caffeine
+- **Fuentes abiertas (2026-12-28):** [PMC11985402](https://pmc.ncbi.nlm.nih.gov/articles/PMC11985402/); [36870101](https://pubmed.ncbi.nlm.nih.gov/36870101/); [caffeine](https://www.efsa.europa.eu/en/topics/topic/caffeine)
 
 ### Mañana exigente: noche anterior
 
@@ -61,39 +65,39 @@ leyeron solo como resumen. **Antes de mostrar una regla en la app hay que abrir 
 
 - **Cuándo:** La noche anterior
 - **Evidencia:** Fuerte para la reducción del sueño REM desde dosis bajas; incierta para la duración total del sueño. El rendimiento del día siguiente no se midió. Adultos sanos.
-- **Fuente:** PMID 39631226
+- **Fuentes abiertas (2026-12-28):** [39631226](https://pubmed.ncbi.nlm.nih.gov/39631226/)
 
 ### Ejercicio
 
-> Antes de entrenar, comé algo que ya sepas que te cae bien, con hidratos (arroz, pan, fruta) y poca grasa y fibra. Si vas a entrenar largo, no llegues sin haber comido.
+> Antes de entrenar, si vas a comer, elegí algo que ya sepas que te cae bien, con hidratos (arroz, pan, fruta) y poca grasa y fibra. Si vas a entrenar largo, mejor no llegues en ayunas.
 
 - **Cuándo:** 1 a 4 h; más chico cuanto más cerca
 - **Evidencia:** Moderada para ejercicio prolongado en deportistas; débil para sesiones cortas. Agudo.
-- **Fuente:** PMC4672014; PMID 24791919
+- **Fuentes abiertas (2026-12-28):** [PMC4672014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4672014/); [PMC4008808](https://pmc.ncbi.nlm.nih.gov/articles/PMC4008808/); [29315892](https://pubmed.ncbi.nlm.nih.gov/29315892/)
 
 ### Reunión a la tarde
 
-> Si dormiste poco y tenés algo importante a la tarde, probá un almuerzo más liviano que de costumbre. El bajón de después de comer puede aparecer igual.
+> Si dormiste poco y tenés algo importante a la tarde, podés probar un almuerzo más liviano que de costumbre y ver cómo te cae. El bajón de la tarde puede aparecer igual.
 
 - **Cuándo:** En el almuerzo previo
 - **Evidencia:** Débil. Agudo. Un solo estudio: 12 hombres jóvenes con 5 h de sueño, en simulador de manejo, no en reuniones.
-- **Fuente:** PMID 22155490
+- **Fuentes abiertas (2026-12-28):** [22155490](https://pubmed.ncbi.nlm.nih.gov/22155490/)
 
 ### Sin evento: objetivo de la semana
 
-> Como base de la semana, sumá verduras, frutas, legumbres, cereales integrales, frutos secos, aceite de oliva y pescado. Es un hábito de meses: no esperes notar algo de un día para el otro.
+> Como base de la semana, podés sumar verduras, frutas, legumbres, cereales integrales, frutos secos, aceite de oliva y pescado. Es un hábito a largo plazo: no esperes notar algo de un día para el otro.
 
 - **Cuándo:** No aplica (semanas a años)
 - **Evidencia:** Débil a moderada para función sexual, con mejoras chicas. Crónico. Medido sobre todo en personas con diabetes tipo 2, síndrome metabólico o disfunción eréctil; muy poco en personas sanas.
-- **Fuente:** PMID 43115125; PMID 27614727; PMID 17673936; PMID 31248067
+- **Fuentes abiertas (2026-12-28):** [PMC13816707](https://pmc.ncbi.nlm.nih.gov/articles/PMC13816707/); [27614727](https://pubmed.ncbi.nlm.nih.gov/27614727/); [17673936](https://pubmed.ncbi.nlm.nih.gov/17673936/); [PMC6627592](https://pmc.ncbi.nlm.nih.gov/articles/PMC6627592/)
 
 ### Seguimiento del registro
 
-> Venís anotando esto hace un tiempo. La comida puede no tener nada que ver: si te preocupa o se repite, vale la pena consultarlo con un médico o una médica.
+> Venís anotando esto hace un tiempo y puede no tener que ver con la comida. Si te preocupa o se repite, vale la pena consultarlo con un médico o una médica.
 
 - **Cuándo:** No aplica
 - **Evidencia:** Recomendación de servicio de salud (NHS) para problemas de erección y baja de deseo. Extenderla a otros síntomas y elegir cuándo mostrarla es criterio de la app.
-- **Fuente:** https://www.nhs.uk/conditions/erection-problems-erectile-dysfunction/; https://www.nhs.uk/conditions/loss-of-libido/
+- **Fuentes abiertas (2026-12-28):** [erection-problems-erectile-dysfunction](https://www.nhs.uk/conditions/erection-problems-erectile-dysfunction/); [loss-of-libido](https://www.nhs.uk/symptoms/loss-of-libido/)
 
 ## No sugerir
 

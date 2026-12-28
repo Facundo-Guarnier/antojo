@@ -242,7 +242,7 @@ Los identificadores de código siguen el idioma que ya tenga el código existent
 
 Antojo planifica comidas, registra lo comido y permite ver cómo cae: energía, digestión, deseo y calidad del encuentro.
 
-- **Alcance y etapas**: `plans/PRIMERA-VERSION-2026-12.md`. No se programa una etapa sin que la anterior cumpla su criterio.
+- **Alcance y etapas**: `plans/PRIMERA-VERSION-2026-12.md`. Las etapas y sus excepciones están en la bitácora del plan.
 - **Dominio y modelo de datos**: `docs/dominio.md`.
 - **Qué puede sugerir la app y qué no**: `docs/evidencia.md`. Una sugerencia que no está ahí no se agrega.
 - **Permisos**: entra quien tiene acceso a `antojo` en Guarnold ID. Cada persona ve solo lo suyo; no hay roles ni datos compartidos.

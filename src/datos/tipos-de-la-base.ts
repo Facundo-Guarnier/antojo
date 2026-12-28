@@ -135,6 +135,63 @@ export type Database = {
         }
         Relationships: []
       }
+      eventos: {
+        Row: {
+          comentario: string | null
+          created_at: string
+          criterios: string[]
+          deseo: number | null
+          dia: string
+          digestion: number | null
+          dueno: string
+          encuentro: number | null
+          energia: number | null
+          hora: string | null
+          id: string
+          nombre: string | null
+          salio: number | null
+          sin_respuesta: boolean
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          comentario?: string | null
+          created_at?: string
+          criterios?: string[]
+          deseo?: number | null
+          dia: string
+          digestion?: number | null
+          dueno?: string
+          encuentro?: number | null
+          energia?: number | null
+          hora?: string | null
+          id?: string
+          nombre?: string | null
+          salio?: number | null
+          sin_respuesta?: boolean
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          comentario?: string | null
+          created_at?: string
+          criterios?: string[]
+          deseo?: number | null
+          dia?: string
+          digestion?: number | null
+          dueno?: string
+          encuentro?: number | null
+          energia?: number | null
+          hora?: string | null
+          id?: string
+          nombre?: string | null
+          salio?: number | null
+          sin_respuesta?: boolean
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ingredientes: {
         Row: {
           alimento_id: string
@@ -234,6 +291,66 @@ export type Database = {
           vigente_desde?: string
         }
         Relationships: []
+      }
+      plan: {
+        Row: {
+          comida_id: string | null
+          created_at: string
+          dia: string
+          dueno: string
+          evento_id: string | null
+          id: string
+          kcal: number | null
+          momento: string
+          nombre: string
+          salteada: boolean
+          tamano: string | null
+          updated_at: string
+        }
+        Insert: {
+          comida_id?: string | null
+          created_at?: string
+          dia: string
+          dueno?: string
+          evento_id?: string | null
+          id?: string
+          kcal?: number | null
+          momento: string
+          nombre: string
+          salteada?: boolean
+          tamano?: string | null
+          updated_at?: string
+        }
+        Update: {
+          comida_id?: string | null
+          created_at?: string
+          dia?: string
+          dueno?: string
+          evento_id?: string | null
+          id?: string
+          kcal?: number | null
+          momento?: string
+          nombre?: string
+          salteada?: boolean
+          tamano?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'plan_comida_id_fkey'
+            columns: ['comida_id']
+            isOneToOne: false
+            referencedRelation: 'comidas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'plan_evento_id_fkey'
+            columns: ['evento_id']
+            isOneToOne: false
+            referencedRelation: 'eventos'
+            referencedColumns: ['id']
+          },
+        ]
       }
       porciones: {
         Row: {
@@ -394,6 +511,7 @@ export type Database = {
           id: string
           momento: string
           nombre: string
+          plan_id: string | null
           tamano: string | null
           tipo: string
           updated_at: string
@@ -408,6 +526,7 @@ export type Database = {
           id: string
           momento: string
           nombre: string
+          plan_id?: string | null
           tamano?: string | null
           tipo: string
           updated_at?: string
@@ -422,6 +541,7 @@ export type Database = {
           id?: string
           momento?: string
           nombre?: string
+          plan_id?: string | null
           tamano?: string | null
           tipo?: string
           updated_at?: string
@@ -433,6 +553,13 @@ export type Database = {
             columns: ['comida_id']
             isOneToOne: false
             referencedRelation: 'comidas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'registros_plan_id_fkey'
+            columns: ['plan_id']
+            isOneToOne: false
+            referencedRelation: 'plan'
             referencedColumns: ['id']
           },
         ]

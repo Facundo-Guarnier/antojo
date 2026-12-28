@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,6 +44,8 @@ function montar(ruta = '/', cerrar = vi.fn().mockResolvedValue(undefined)) {
         children: conLimites([
           { path: '/', element: <input aria-label="Nota" /> },
           { path: '/comidas', element: <p>las comidas</p> },
+          { path: '/semana', element: <p>la semana</p> },
+          { path: '/eventos/*', element: <p>un evento</p> },
           { path: '/ajustes', element: <PantallaRota /> },
           { path: '/sin-bajar', lazy: () => Promise.reject(new TypeError('Failed to fetch')) },
         ]),
@@ -68,9 +70,16 @@ function montar(ruta = '/', cerrar = vi.fn().mockResolvedValue(undefined)) {
 }
 
 describe('ShellAntojo', () => {
-  it('muestra los tres destinos y marca el actual', () => {
+  it.each(['/semana', '/eventos/nuevo', '/eventos/e1/editar'])('en %s marca Semana', (ruta) => {
+    montar(ruta)
+    const barra = screen.getByRole('navigation')
+    expect(within(barra).getByRole('link', { current: 'page' })).toHaveTextContent('Semana')
+  })
+
+  it('muestra los cuatro destinos y marca el actual', () => {
     montar('/comidas')
     expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Semana' })).toHaveAttribute('href', '/semana')
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
     expect(screen.getByRole('link', { name: 'Comidas' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current')

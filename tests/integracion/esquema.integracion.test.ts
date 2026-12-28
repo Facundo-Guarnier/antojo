@@ -45,8 +45,8 @@ function correrSql(archivo: string, mutacion = '') {
 
 describe.skipIf(!ACTIVO)('permisos y funciones en la base', { timeout: 60_000 }, () => {
   it.each([
-    ['permisos.sql', 250],
-    ['registro.sql', 60],
+    ['permisos.sql', 315],
+    ['registro.sql', 100],
   ])('%s', (archivo, minimo) => {
     const r = correrSql(archivo)
     expect(r.fallas).toEqual([])
@@ -80,6 +80,43 @@ const MUTACIONES: [nombre: string, archivo: string, sql: string, falla: string][
     'permisos.sql',
     "CREATE OR REPLACE FUNCTION antojo.consintio() RETURNS BOOLEAN LANGUAGE sql STABLE SET search_path = '' AS 'SELECT true';",
     'sensaciones: sin consentimiento no escribe',
+  ],
+  [
+    'eventos: se leen los de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY eventos_select ON antojo.eventos USING (true);',
+    'eventos: otra persona no lee lo de ana',
+  ],
+  [
+    'plan: se borra el de cualquiera',
+    'permisos.sql',
+    // Un DELETE con filtro también necesita leer la fila.
+    'ALTER POLICY plan_select ON antojo.plan USING (true); ALTER POLICY plan_delete ON antojo.plan USING (true);',
+    'plan: otra persona no borra lo de ana',
+  ],
+  [
+    'plan: sin controlar de quién es el evento',
+    'permisos.sql',
+    "ALTER POLICY plan_update ON antojo.plan WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
+    'plan: no se ata a un evento ajeno',
+  ],
+  [
+    'registros: sin controlar de quién es el plan',
+    'permisos.sql',
+    "ALTER POLICY registros_update ON antojo.registros WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
+    'registros: no se atan a un plan ajeno',
+  ],
+  [
+    'una planeada admite varios registros',
+    'registro.sql',
+    'DROP INDEX antojo.registros_plan_unico;',
+    'plan: tampoco por fuera de la función',
+  ],
+  [
+    'la calidad del encuentro vale en cualquier evento',
+    'registro.sql',
+    'ALTER TABLE antojo.eventos DROP CONSTRAINT eventos_encuentro_segun_tipo;',
+    'evento: calidad del encuentro solo si corresponde',
   ],
   [
     'el día corta a la medianoche',

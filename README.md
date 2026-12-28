@@ -2,19 +2,20 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: etapa 1 programada, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: comidas habituales, registro, objetivos y cierre del día. El catálogo es un piloto de 30 alimentos sin revisar. Lo demás está planificado.
+> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: el plan semanal, el registro, los eventos, los objetivos y el cierre del día. Lo demás está planificado.
 
 ## Qué hace hoy
 
 - **Hoy**: registrar una comida habitual en dos toques, buscar alimentos o estimar rápido lo que comiste afuera. Calorías y macros contra tu objetivo, y se pueden ocultar.
+- **Semana**: planear cada comida, copiar la semana anterior y confirmar desde Hoy con «Comí esto», «Comí otra cosa» o «Lo salteé».
+- **Eventos**: antes de una cita, un entrenamiento o un día exigente, tus criterios y sugerencias con su fuente; después, un «¿cómo salió?» opcional. Fuera del evento solo se ve una marca neutra.
 - **Cierre del día**: energía, digestión, deseo, sueño y notas. Todo opcional.
-- **Comidas**: tus comidas habituales y tus alimentos, además del catálogo.
+- **Comidas**: tus comidas habituales y tus alimentos, además de un catálogo de 319. Lo revisó una IA, no una persona, y 26 siguen en duda: [cómo se armó](docs/catalogo.md).
 - **Ajustes**: objetivos, apariencia, y exportar o borrar tus datos.
 
 ## Qué falta
 
-- **Semana**: armar el plan y confirmar cada comida con «comí esto», «comí otra cosa» o «lo salteé».
-- **Comidas con propósito**: antes de una cita, un entrenamiento o un día exigente, con tus criterios, sugerencias con fuente y un «¿cómo salió?» después.
+- **Carga por texto**: escribir «dos empanadas y una cerveza» y confirmar lo que se entendió.
 - **Cocina**: recetas, tandas, sobras y lista de compras que se tacha sin conexión.
 - **Patrones**: con qué coincidió cada cosa, sin afirmar causas.
 
@@ -66,6 +67,7 @@ tools/      verificadores y despliegue
 
 - [Dominio](docs/dominio.md): conceptos, tablas, permisos y reglas de cálculo.
 - [Evidencia](docs/evidencia.md): qué puede sugerir la app, con qué respaldo, y qué no.
+- [Catálogo](docs/catalogo.md): de dónde salen los valores, cómo se controlan y qué está en duda.
 - [Diseño](docs/diseno.md): el tema y las reglas de la interfaz.
 - [Publicación](docs/publicacion.md): qué configurar la primera vez y cómo se publica.
 - [Plan de la primera versión](plans/PRIMERA-VERSION-2026-12.md): alcance, decisiones y etapas.
@@ -76,7 +78,7 @@ tools/      verificadores y despliegue
 El catálogo usa dos fuentes:
 
 - [USDA FoodData Central](https://fdc.nal.usda.gov/), de dominio público, para los valores nutricionales.
-- La encuesta argentina ENNyS 2 (CC BY 4.0), para elegir qué alimentos incluir.
+- La encuesta argentina ENNyS 2 (CC BY 4.0), para ver qué alimentos comunes faltan.
 
 ## Licencia
 

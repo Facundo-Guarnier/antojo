@@ -70,6 +70,8 @@ BEGIN
     INSERT INTO antojo.dias (dueno, dia, completo) VALUES (u, '2026-01-10', true);
     INSERT INTO antojo.sensaciones (dueno, dia, grupo, valor) VALUES (u, '2026-01-10', 'energia', 3);
     INSERT INTO antojo.objetivos (dueno, vigente_desde, kcal) VALUES (u, '2026-01-01', 2000);
+    INSERT INTO antojo.eventos (id, dueno, dia, tipo) VALUES (pg_temp.id_de(q, 'evento'), u, '2026-01-10', 'cita');
+    INSERT INTO antojo.plan (id, dueno, dia, momento, nombre) VALUES (pg_temp.id_de(q, 'plan'), u, '2026-01-10', 'cena', 'Plan de ' || q);
     IF q <> 'eva' THEN INSERT INTO antojo.preferencias (dueno, consentimiento_version) VALUES (u, antojo.consentimiento_version_vigente()); END IF;
   END LOOP;
 END $$;
@@ -86,6 +88,8 @@ INSERT INTO sentencias VALUES
   ('dias', $q$INSERT INTO antojo.dias (dueno, dia) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01')$q$, 'completo = completo'),
   ('sensaciones', $q$INSERT INTO antojo.sensaciones (dueno, dia, grupo, valor) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'deseo', 4)$q$, 'valor = valor'),
   ('objetivos', $q$INSERT INTO antojo.objetivos (dueno, vigente_desde) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01')$q$, 'kcal = kcal'),
+  ('eventos', $q$INSERT INTO antojo.eventos (dueno, dia, tipo) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'intimo')$q$, 'salio = salio'),
+  ('plan', $q$INSERT INTO antojo.plan (dueno, dia, momento, nombre) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'cena', 'Nuevo')$q$, 'nombre = nombre'),
   ('preferencias', $q$INSERT INTO antojo.preferencias (dueno) VALUES (pg_temp.id_de('%1$s','cuenta'))$q$, 'ocultar_numeros = ocultar_numeros');
 
 SELECT pg_temp.espera('la prueba cubre todas las tablas del esquema',
@@ -180,6 +184,13 @@ BEGIN
   PERFORM pg_temp.espera('registro_items: control, acepta uno propio', pg_temp.como('beto', format($q$INSERT INTO antojo.registro_items (registro_id, alimento_id, nombre, gramos) VALUES (%L, %L, 'x', 10)$q$, b_reg, b_ali)), '1');
   PERFORM pg_temp.espera('registros: no se atan a una comida ajena', pg_temp.como('beto', format('UPDATE antojo.registros SET comida_id = %L WHERE id = %L', a_com, b_reg)), '42501');
   PERFORM pg_temp.espera('registros: control, se atan a una propia', pg_temp.como('beto', format('UPDATE antojo.registros SET comida_id = %L WHERE id = %L', b_com, b_reg)), '1');
+  PERFORM pg_temp.espera('registros: no se atan a un plan ajeno', pg_temp.como('beto', format('UPDATE antojo.registros SET plan_id = %L WHERE id = %L', pg_temp.id_de('ana', 'plan'), b_reg)), '42501');
+  PERFORM pg_temp.espera('registros: control, se atan a un plan propio', pg_temp.como('beto', format('UPDATE antojo.registros SET plan_id = %L WHERE id = %L', pg_temp.id_de('beto', 'plan'), b_reg)), '1');
+  PERFORM pg_temp.espera('plan: no se ata a una comida ajena', pg_temp.como('beto', format('UPDATE antojo.plan SET comida_id = %L WHERE id = %L', a_com, pg_temp.id_de('beto', 'plan'))), '42501');
+  PERFORM pg_temp.espera('plan: no se ata a un evento ajeno', pg_temp.como('beto', format('UPDATE antojo.plan SET evento_id = %L WHERE id = %L', pg_temp.id_de('ana', 'evento'), pg_temp.id_de('beto', 'plan'))), '42501');
+  PERFORM pg_temp.espera('plan: control, se ata a lo propio', pg_temp.como('beto', format('UPDATE antojo.plan SET comida_id = %L, evento_id = %L WHERE id = %L', b_com, pg_temp.id_de('beto', 'evento'), pg_temp.id_de('beto', 'plan'))), '1');
+  PERFORM pg_temp.espera('registrar_comida: rechaza un plan ajeno', pg_temp.como('beto', format('SELECT antojo.registrar_comida(%L)',
+    jsonb_build_object('id', gen_random_uuid(), 'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion', 'plan_id', pg_temp.id_de('ana', 'plan')))), '22023 plan_no_disponible');
   PERFORM pg_temp.espera('porciones: no se mudan a un alimento ajeno', pg_temp.como('beto', format('UPDATE antojo.porciones SET alimento_id = %L WHERE alimento_id = %L', a_ali, b_ali)), '42501');
 
   PERFORM pg_temp.espera('guardar_comida: rechaza un alimento ajeno', pg_temp.como('beto', format('SELECT antojo.guardar_comida(%L)',
