@@ -62,6 +62,8 @@ El bot integra `main` en la rama al empezar, así que lo que se prueba es exacta
 el PR ya en verde, «Update branch» lo integra y vuelve a probar. Con conflicto, el job falla: se resuelve con
 `git merge origin/main` en `dev`.
 
+⚠️ De CodeQL cuenta que el análisis termine, no lo que encuentre: hoy solo informa. Las alertas se miran en *Security → Code scanning*.
+
 ⚠️ Por el push del bot GitHub crea además una corrida sin jobs, que pide aprobación y termina en rojo. No es una falla
 y no hay que aprobarla ni re-ejecutarla: vale «Listo para main».
 
