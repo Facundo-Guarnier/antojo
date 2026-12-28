@@ -7,13 +7,15 @@ import { Spinner } from '@/components/ui/circular-progress'
 import { Tabs, TabsBar, TabsContent } from '@/components/ui/tabs'
 import { normalizar } from '@/datos/alimentos'
 import { useComidas } from '@/datos/comidas'
+import type { Planeada } from '@/datos/plan'
 import {
   entradaDesdeComida,
   useRegistrarComida,
   useRegistrarEstimacion,
-  useRepetirRegistro,
+  entradaDesdeRegistro,
   type Momento,
   type Registrado,
+  type Registro,
 } from '@/datos/registros'
 import { diaLogico, zonaDelDispositivo } from '@/lib/dia'
 import { AlimentosConNombre } from '@/paginas/hoy/AlimentosConNombre'
@@ -43,6 +45,8 @@ interface Props {
   hoy: string
   origen: HTMLElement | null
   ocultarNumeros: boolean
+  /** La planeada en cuyo lugar se comió esto: todo lo que se registre la resuelve. */
+  enLugarDe?: Planeada
   onRegistrado: (registrado: Registrado, nombre: string, momento: Momento) => void
 }
 
@@ -55,6 +59,7 @@ export function HojaDeRegistrar({
   hoy,
   origen,
   ocultarNumeros,
+  enLugarDe,
   onRegistrado,
 }: Props) {
   const [zona] = useState(zonaDelDispositivo)
@@ -67,7 +72,7 @@ export function HojaDeRegistrar({
   const ahora = useAhora()
   const [abierta, setAbierta] = useState(true)
   const [pestana, setPestana] = useState('siempre')
-  const [momento, setMomento] = useState<Momento | null>(null)
+  const [momento, setMomento] = useState<Momento | null>(enLugarDe?.momento ?? null)
   const [hora, setHora] = useState<string | null>(null)
   const lista = useListaDeAlimentos()
   const alimentoNuevo = useCrearAlimento(lista)
@@ -85,7 +90,6 @@ export function HojaDeRegistrar({
   const comidas = useComidas()
   const { mutateAsync: registrarComida } = useRegistrarComida()
   const { mutateAsync: registrarEstimacion } = useRegistrarEstimacion()
-  const { mutateAsync: repetir } = useRepetirRegistro()
 
   const cuando = resolverCuando({ dia, zona, esHoy, referencia, ahora, momento, hora })
   const propuesto = nombrePropuesto(lista.renglones.map((r) => r.alimento.nombre))
@@ -114,7 +118,11 @@ export function HojaDeRegistrar({
   async function registrar(
     que: string,
     clave: string,
-    escribir: (cuando: { comido_en?: string; zona: string }) => Promise<Registrado>,
+    escribir: (cuando: {
+      comido_en?: string
+      zona: string
+      plan_id?: string
+    }) => Promise<Registrado>,
     ofrecer: Oferta | null = null
   ) {
     if (candado.current) return
@@ -126,9 +134,14 @@ export function HojaDeRegistrar({
     setError(null)
     setGuardando(clave)
     try {
-      const registrado = await escribir({ comido_en: cuando.comido_en, zona })
+      const registrado = await escribir({
+        comido_en: cuando.comido_en,
+        zona,
+        plan_id: enLugarDe?.id,
+      })
       const avisar = () => onRegistrado(registrado, que, cuando.momento)
-      if (ofrecer) {
+      // Si la planeada ya tenía un registro, no se cargó nada nuevo.
+      if (ofrecer && !(enLugarDe && registrado.repetido)) {
         setOfrecida({ oferta: ofrecer, avisar })
       } else {
         setAbierta(false)
@@ -140,6 +153,15 @@ export function HojaDeRegistrar({
     } finally {
       setGuardando(null)
     }
+  }
+
+  /** De nuevo lo mismo, con los valores de hoy de cada alimento. */
+  function registrarOtraVez(
+    registro: Registro,
+    cuandoFue: { comido_en?: string; zona: string; plan_id?: string }
+  ) {
+    const entrada = { ...entradaDesdeRegistro(registro), ...cuandoFue, momento: cuando.momento }
+    return entrada.tipo === 'estimacion' ? registrarEstimacion(entrada) : registrarComida(entrada)
   }
 
   function registrarLista(evento: FormEvent) {
@@ -194,6 +216,8 @@ export function HojaDeRegistrar({
     </>
   )
 
+  const accion = enLugarDe ? 'Comí otra cosa' : 'Registrar'
+
   return (
     <>
       <Hoja
@@ -205,8 +229,8 @@ export function HojaDeRegistrar({
           ofrecida
             ? '¿La guardás como habitual?'
             : dia === hoy
-              ? 'Registrar'
-              : `Registrar · ${nombreDelDia(dia, hoy)}`
+              ? accion
+              : `${accion} · ${nombreDelDia(dia, hoy)}`
         }
       >
         {ofrecida ? (
@@ -217,6 +241,11 @@ export function HojaDeRegistrar({
           />
         ) : (
           <>
+            {enLugarDe ? (
+              <p className="text-m3-body-md wrap-break-word text-on-surface-variant">
+                En lugar de «{enLugarDe.nombre}».
+              </p>
+            ) : null}
             <CamposDeCuando
               {...cuando}
               onMomento={(m) => {
@@ -252,7 +281,7 @@ export function HojaDeRegistrar({
                   }
                   onReciente={(registro) =>
                     void registrar(registro.nombre, registro.id, (cuandoFue) =>
-                      repetir({ registro, momento: cuando.momento, ...cuandoFue })
+                      registrarOtraVez(registro, cuandoFue)
                     )
                   }
                 />

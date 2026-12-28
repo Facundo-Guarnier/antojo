@@ -11,7 +11,7 @@ import { HojaDeRegistrar } from '@/paginas/hoy/HojaDeRegistrar'
 import { OfrecerHabitual } from '@/paginas/hoy/OfrecerHabitual'
 import { PantallaEnElShell } from '../_mocks/pantalla'
 import { ConSesion } from '../_mocks/sesion'
-import { datosDeHoy, registrosDe } from './_ejemplos'
+import { COMIDAS, datosDeHoy, planDe, planeadaDeEjemplo, registrosDe } from './_ejemplos'
 
 /** La pantalla de un día y sus hojas. Los datos son inventados y no se guarda nada. */
 export default { title: 'Páginas / Hoy' }
@@ -26,6 +26,7 @@ const DATOS = datosDeHoy(HOY, {
   dia: { sueno_horas: 7.5, sueno_calidad: 4, notas: 'Una nota inventada.' },
 })
 const REGISTROS = claves.registrosDelDia('u1', HOY)
+const PLAN = claves.planEntre('u1', HOY, HOY)
 const CIERRE = claves.dia('u1', HOY)
 const sin = (clave: readonly unknown[]): Datos =>
   DATOS.filter(([otra]) => JSON.stringify(otra) !== JSON.stringify(clave))
@@ -41,6 +42,26 @@ export const Vacia: Story = () => (
 )
 export const ConDatos: Story = () => (
   <PantallaEnElShell pantallas={PANTALLAS} ruta="/" datos={DATOS} />
+)
+export const ConPlan: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta="/"
+    datos={datosDeHoy(HOY, { plan: planDe(HOY), registros: registrosDe(HOY).slice(0, 1) })}
+  />
+)
+export const ConPlanYNadaAnotado: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta="/"
+    datos={datosDeHoy(HOY, { plan: planDe(HOY).slice(1), registros: [] })}
+  />
+)
+export const PlanCargando: Story = () => (
+  <PantallaEnElShell pantallas={PANTALLAS} ruta="/" datos={sin(PLAN)} cargando={[PLAN]} />
+)
+export const PlanConError: Story = () => (
+  <PantallaEnElShell pantallas={PANTALLAS} ruta="/" datos={sin(PLAN)} conError={[PLAN]} />
 )
 export const CierreCargando: Story = () => (
   <PantallaEnElShell pantallas={PANTALLAS} ruta="/" datos={sin(CIERRE)} cargando={[CIERRE]} />
@@ -104,6 +125,26 @@ export const OtroDia: Story = () => (
   </Con>
 )
 
+export const OtroDiaConPlan: Story = () => (
+  <Con
+    ruta={`/?dia=${AYER}`}
+    datos={[
+      ...datosDeHoy(HOY),
+      ...datosDeHoy(AYER, {
+        plan: [
+          ...planDe(AYER),
+          planeadaDeEjemplo(AYER, 'colacion', {
+            nombre: 'Fruta inventada',
+            registro: { id: 'r-2', nombre: 'Fruta inventada', comida_id: null, dia: HOY },
+          }),
+        ],
+      }),
+    ]}
+  >
+    <Pagina />
+  </Con>
+)
+
 const Registrar = ({ dia = HOY }: { dia?: string }) => (
   <HojaDeRegistrar
     dia={dia}
@@ -116,6 +157,18 @@ const Registrar = ({ dia = HOY }: { dia?: string }) => (
 export const HojaRegistrar: Story = () => (
   <Con datos={datosDeHoy(HOY)}>
     <Registrar />
+  </Con>
+)
+export const HojaOtraCosa: Story = () => (
+  <Con datos={datosDeHoy(HOY)}>
+    <HojaDeRegistrar
+      dia={HOY}
+      hoy={HOY}
+      origen={null}
+      ocultarNumeros={false}
+      enLugarDe={planeadaDeEjemplo(HOY, 'cena', { comida: COMIDAS[2] })}
+      onRegistrado={() => {}}
+    />
   </Con>
 )
 export const HojaRegistrarSinNada: Story = () => (

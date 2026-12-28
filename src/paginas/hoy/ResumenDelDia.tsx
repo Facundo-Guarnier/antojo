@@ -1,12 +1,13 @@
 import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useObjetivoVigente } from '@/datos/objetivos'
 import { usePreferencias } from '@/datos/preferencias'
 import { totalesDe, type Registro } from '@/datos/registros'
 import { NUTRIENTES_CON_OBJETIVO, type NutrienteConObjetivo, type Total } from '@/lib/nutricion'
 import { cn } from '@/lib/utils'
-import { falloDeConsulta } from '@/paginas/hoy/falloDeConsulta'
+import { AvisoConReintento } from '@/paginas/hoy/AvisoConReintento'
+import { useFalloConReintento } from '@/paginas/hoy/useFalloConReintento'
+import { ID_DE_LA_ZONA } from '@/paginas/hoy/volverElFoco'
 
 const NOMBRE: Record<NutrienteConObjetivo, string> = {
   kcal: 'Calorías',
@@ -46,36 +47,28 @@ function Dato({
   )
 }
 
-function Aviso({ texto, onReintentar }: { texto: string; onReintentar: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2">
-      <p role="status" className="text-m3-body-sm text-on-surface-variant">
-        {texto}
-      </p>
-      <Button variant="text" size="sm" onClick={onReintentar}>
-        Reintentar
-      </Button>
-    </div>
-  )
-}
+const laZona = () => document.getElementById(ID_DE_LA_ZONA)
 
 /** Calorías y macros del día, en chico. Con los números ocultos no dibuja nada, tampoco para un lector de pantalla. */
 export function ResumenDelDia({ dia, registros }: { dia: string; registros: Registro[] }) {
   const preferencias = usePreferencias()
   const objetivo = useObjetivoVigente(dia)
+  const sinPreferencias = useFalloConReintento(preferencias)
+  const sinObjetivo = useFalloConReintento(objetivo)
 
   if (preferencias.data?.ocultar_numeros) return null
-  if (falloDeConsulta(preferencias)) {
+  if (sinPreferencias.fallo) {
     return (
-      <Aviso
+      <AvisoConReintento
         texto="No pudimos leer tus preferencias, así que los números quedan ocultos."
+        reintentando={sinPreferencias.reintentando}
         onReintentar={() => void preferencias.refetch()}
+        destino={laZona}
       />
     )
   }
-  const sinObjetivo = falloDeConsulta(objetivo) !== null
   // Hasta saber si están ocultos no se muestra ningún número.
-  if (!preferencias.data || (objetivo.data === undefined && !sinObjetivo)) {
+  if (!preferencias.data || (objetivo.data === undefined && !sinObjetivo.fallo)) {
     return <Skeleton aria-hidden="true" className="h-24 w-full rounded-lg" />
   }
 
@@ -94,8 +87,13 @@ export function ResumenDelDia({ dia, registros }: { dia: string; registros: Regi
           A algo de lo que anotaste le falta algún dato: lo real es eso o más.
         </p>
       ) : null}
-      {sinObjetivo ? (
-        <Aviso texto="No pudimos traer tu objetivo." onReintentar={() => void objetivo.refetch()} />
+      {sinObjetivo.fallo ? (
+        <AvisoConReintento
+          texto="No pudimos traer tu objetivo."
+          reintentando={sinObjetivo.reintentando}
+          onReintentar={() => void objetivo.refetch()}
+          destino={laZona}
+        />
       ) : null}
     </Card>
   )

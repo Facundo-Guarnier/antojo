@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test'
 import { leerEntorno } from './apoyo/entorno'
-import { abrirRegistrar, anotarAOjo, crearHabitual, empezar, irA, registrado } from './apoyo/pasos'
+import {
+  abrirRegistrar,
+  anotarAOjo,
+  completarEvento,
+  crearHabitual,
+  empezar,
+  irA,
+  planearAOjo,
+  registrado,
+} from './apoyo/pasos'
 import { expect, test } from './apoyo/prueba'
 import { URL_PUBLICADA } from './apoyo/publicado'
 
@@ -74,6 +83,10 @@ test('con la CSP de producción se puede usar todo, sin ninguna violación', asy
   await hoja.getByRole('button', { name: 'Arroz con lentejas' }).click()
   await expect(registrado(page, 'Arroz con lentejas')).toBeVisible()
   await anotarAOjo(page, 'Empanadas')
+  await irA(page, 'Semana')
+  await planearAOjo(page, 'Sopa planeada')
+  await page.goto('/eventos/nuevo')
+  await completarEvento(page, { tipo: 'Reunión', criterios: ['liviano'] })
 
   await irA(page, 'Ajustes')
   await page.getByRole('button', { name: /tema/i }).first().click()

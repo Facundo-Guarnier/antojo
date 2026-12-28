@@ -11,6 +11,9 @@ export function mensajeAlGuardar(error: unknown): string {
   if (motivo === 'alimento_no_disponible') {
     return 'No se guardó: uno de los alimentos ya no existe. Quitalo y volvé a guardar.'
   }
+  if (motivo === 'no_existe') {
+    return 'No se guardó: ya no está. Puede haberse borrado desde otro dispositivo. Lo que escribiste sigue acá.'
+  }
   if (motivo === 'dato_invalido') {
     return 'No se guardó: hay un valor que no se puede usar. Revisalos y volvé a guardar.'
   }

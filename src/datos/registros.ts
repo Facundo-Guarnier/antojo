@@ -120,6 +120,8 @@ interface Cuando {
   comido_en?: string
   /** Zona IANA. Sin ella, la del dispositivo. */
   zona?: string
+  /** La comida planeada que se resuelve con este registro. Si ya tenía uno, vale ese y no se carga otro. */
+  plan_id?: string | null
 }
 
 export interface ItemARegistrar {
@@ -179,6 +181,8 @@ function armarPedido(entrada: EntradaDeRegistro, intento: Intento) {
     momento,
     nombre,
     tipo,
+    // En una corrección no hace falta: la base conserva el que tenía.
+    ...(entrada.plan_id ? { plan_id: entrada.plan_id } : {}),
   }
   return entrada.tipo === 'estimacion'
     ? { ...comun, tamano: entrada.tamano ?? null, kcal: entrada.kcal ?? null }
@@ -233,7 +237,7 @@ export function entradaDesdeComida(comida: Comida, momento: Momento): ComidaAReg
   }
 }
 
-const invalida = (c: string) => [claves.registros(c), claves.recientes(c)]
+const invalida = (c: string) => [claves.registros(c), claves.recientes(c), claves.plan(c)]
 
 export function useRegistrarComida() {
   const conIntento = useIntentos()
@@ -271,16 +275,16 @@ export interface Repeticion extends Cuando {
 export function useRepetirRegistro() {
   const conIntento = useIntentos()
   return useEscritura(
-    async ({ registro, momento, comido_en, zona, intento: propio }: Repeticion) => {
+    async ({ registro, momento, comido_en, zona, plan_id, intento: propio }: Repeticion) => {
       const escribir = (intento: Intento) => {
         const entrada = entradaDesdeRegistro(registro)
         return registrar(
-          { ...entrada, momento: momento ?? entrada.momento, comido_en, zona },
+          { ...entrada, momento: momento ?? entrada.momento, comido_en, zona, plan_id },
           intento
         )
       }
       if (propio) return escribir(propio)
-      return conIntento([registro.id, momento, comido_en, zona], escribir)
+      return conIntento([registro.id, momento, comido_en, zona, plan_id], escribir)
     },
     { invalida }
   )

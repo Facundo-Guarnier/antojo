@@ -38,6 +38,19 @@ const RUTAS: RouteObject[] = [
             }),
             children: conLimites([
               { path: '/', lazy: alEntrar(() => import('@/paginas/Hoy')) },
+              { path: '/semana', lazy: alEntrar(() => import('@/paginas/Semana')) },
+              {
+                path: '/eventos/nuevo',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaEditarEvento')),
+              },
+              {
+                path: '/eventos/:id',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaDeEvento')),
+              },
+              {
+                path: '/eventos/:id/editar',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaEditarEvento')),
+              },
               { path: '/comidas', lazy: alEntrar(() => import('@/paginas/Comidas')) },
               {
                 path: '/comidas/nueva',

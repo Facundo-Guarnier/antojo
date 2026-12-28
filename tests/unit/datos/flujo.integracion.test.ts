@@ -15,8 +15,26 @@ import { borrarComida, guardarComida, totalesDeComida, traerComidas } from '@/da
 import { consentimientoEnLaBase } from '@/datos/consentimiento'
 import { guardarDia, traerDia } from '@/datos/dias'
 import { nuevoId, type Intento } from '@/datos/escritura'
+import {
+  borrarEvento,
+  guardarEvento,
+  guardarResultado,
+  traerEventos,
+  type EventoAGuardar,
+} from '@/datos/eventos'
 import { exportarMisDatos } from '@/datos/mis-datos'
 import { borrarObjetivo, guardarObjetivo, objetivoVigente, traerObjetivos } from '@/datos/objetivos'
+import {
+  borrarDelPlan,
+  cambiarPlan,
+  copiaDe,
+  entradaDesdePlan,
+  estadoDe,
+  fueOtraCosa,
+  planear,
+  totalesDelPlan,
+  traerPlan,
+} from '@/datos/plan'
 import { guardarPreferencias, traerPreferencias } from '@/datos/preferencias'
 import {
   borrarRegistro,
@@ -96,7 +114,7 @@ describe.skipIf(motivo !== null)(
 
     /** Lo de esta prueba, también lo que haya dejado una corrida cortada. */
     async function limpiar() {
-      for (const tabla of ['registros', 'dias', 'sensaciones']) {
+      for (const tabla of ['registros', 'plan', 'eventos', 'dias', 'sensaciones']) {
         const r = await c.from(tabla).delete().gte('dia', '1901-01-01').lte('dia', '1903-12-31')
         expect(r.error).toBeNull()
       }
@@ -291,6 +309,151 @@ describe.skipIf(motivo !== null)(
       await borrarComida(comidaId)
       await borrarAlimento(id)
       expect(totalesDe(await traerRegistrosDelDia(dia))).toEqual(previstos)
+    })
+
+    it('planear, confirmar una sola vez, comer otra cosa y deshacer', async () => {
+      const LUNES = '1902-09-01'
+      const MARTES = '1902-09-02'
+      const comida_id = await guardarComida({
+        id: nuevoId(),
+        nombre: 'ZZ prueba planeada',
+        momento: 'cena',
+        favorita: false,
+        ingredientes: [{ alimento_id: deCatalogo('Arroz blanco, cocido').id, gramos: 150 }],
+      })
+      const ids = [nuevoId(), nuevoId(), nuevoId()]
+      const anotaciones = [
+        { dia: LUNES, momento: 'cena' as const, nombre: 'ZZ prueba planeada', comida_id },
+        { dia: LUNES, momento: 'desayuno' as const, nombre: 'Tostadas', kcal: 200 },
+        { dia: MARTES, momento: 'almuerzo' as const, nombre: 'Vianda' },
+      ]
+      await planear(anotaciones, ids)
+      // Un reintento con los mismos id no duplica.
+      await planear(anotaciones, ids)
+      const semana = await traerPlan(LUNES, '1902-09-07')
+      expect(semana.map((p) => p.nombre)).toEqual(['Tostadas', 'ZZ prueba planeada', 'Vianda'])
+      expect(await traerPlan(MARTES, MARTES)).toHaveLength(1)
+      const [tostadas, arroz, vianda] = semana
+      expect(arroz.comida?.ingredientes).toHaveLength(1)
+      expect(totalesDelPlan([tostadas, arroz]).kcal.valor).toBeGreaterThan(200)
+
+      // Todas o ninguna: con una que no sirve no se guarda la otra.
+      await expect(
+        planear([anotaciones[2], { ...anotaciones[2], nombre: ' ' }], [nuevoId(), nuevoId()])
+      ).rejects.toMatchObject({ motivo: 'dato_invalido' })
+      expect(await traerPlan(MARTES, MARTES)).toHaveLength(1)
+
+      const cuando = { comido_en: '1902-09-02T00:00:00Z', zona: 'Etc/GMT+3' }
+      const confirmado = intento()
+      expect(await registrar({ ...entradaDesdePlan(arroz), ...cuando }, confirmado)).toEqual({
+        id: confirmado.id,
+        dia: LUNES,
+        repetido: false,
+      })
+      // Desde otro dispositivo, con otro id: devuelve el primero.
+      expect(await registrar({ ...entradaDesdePlan(arroz), ...cuando }, intento())).toMatchObject({
+        id: confirmado.id,
+        repetido: true,
+      })
+      expect(await traerRegistrosDelDia(LUNES)).toHaveLength(1)
+
+      await cambiarPlan({ id: tostadas.id, salteada: true })
+      await registrar(
+        {
+          tipo: 'estimacion',
+          momento: 'desayuno',
+          nombre: 'Medialunas',
+          plan_id: tostadas.id,
+          comido_en: '1902-09-01T12:00:00Z',
+          zona: 'Etc/GMT+3',
+        },
+        intento()
+      )
+      const [conOtra, conEsa] = await traerPlan(LUNES, LUNES)
+      expect(conOtra).toMatchObject({ salteada: false, registro: { nombre: 'Medialunas' } })
+      expect([fueOtraCosa(conOtra), fueOtraCosa(conEsa)]).toEqual([true, false])
+      expect(estadoDe(conEsa, MARTES)).toBe('comida')
+
+      await borrarRegistro(confirmado.id)
+      const sinResponder = (await traerPlan(LUNES, LUNES)).find((p) => p.id === arroz.id)!
+      expect(estadoDe(sinResponder, MARTES)).toBe('sin-registrar')
+
+      await cambiarPlan({ id: vianda.id, dia: LUNES, momento: 'merienda' })
+      expect(await traerPlan(MARTES, MARTES)).toEqual([])
+      await planear([copiaDe(arroz, { dia: MARTES })], [nuevoId()])
+      expect((await traerPlan(MARTES, MARTES))[0]).toMatchObject({ comida_id, registro: null })
+
+      // Sin la habitual, lo planeado queda con su nombre.
+      await borrarComida(comida_id)
+      expect((await traerPlan(MARTES, MARTES))[0]).toMatchObject({
+        nombre: 'ZZ prueba planeada',
+        comida: null,
+      })
+      await borrarDelPlan(vianda.id)
+      await expect(borrarDelPlan(vianda.id)).rejects.toMatchObject({ motivo: 'no_existe' })
+      await expect(cambiarPlan({ id: vianda.id, salteada: true })).rejects.toMatchObject({
+        motivo: 'no_existe',
+      })
+    })
+
+    it('eventos: orden, criterios, cómo salió y borrar', async () => {
+      const VIERNES = '1902-10-03'
+      const evento = (cambios: Partial<EventoAGuardar> = {}) => ({
+        id: nuevoId(),
+        dia: VIERNES,
+        hora: '21:30',
+        tipo: 'cita' as const,
+        nombre: null,
+        criterios: ['liviano', 'sin ajo'],
+        ...cambios,
+      })
+      const cita = evento()
+      await guardarEvento(evento({ hora: '01:00', tipo: 'otro' }))
+      await guardarEvento(cita)
+      await guardarEvento(cita)
+      await guardarEvento(evento({ hora: null, tipo: 'reunion', criterios: [] }))
+      const delDia = await traerEventos(VIERNES, VIERNES)
+      expect(delDia.map((e) => e.hora)).toEqual([null, '21:30', '01:00'])
+      expect(delDia[1]).toMatchObject({ criterios: ['liviano', 'sin ajo'], sin_respuesta: false })
+
+      await guardarResultado({ id: cita.id, encuentro: 4 })
+      await guardarResultado({ id: cita.id, comentario: 'inventado' })
+      await guardarEvento({ ...cita, yaExiste: true, nombre: 'Otro nombre' })
+      const leer = async () => (await traerEventos(VIERNES, VIERNES)).find((e) => e.id === cita.id)
+      expect(await leer()).toMatchObject({
+        nombre: 'Otro nombre',
+        encuentro: 4,
+        comentario: 'inventado',
+      })
+      // Un tipo sin encuentro no lo conserva.
+      await guardarEvento({ ...cita, yaExiste: true, tipo: 'reunion' })
+      expect(await leer()).toMatchObject({ encuentro: null, comentario: 'inventado' })
+      await expect(guardarResultado({ id: cita.id, encuentro: 4 })).rejects.toMatchObject({
+        motivo: 'dato_invalido',
+      })
+
+      const planeada = nuevoId()
+      await planear(
+        [{ dia: VIERNES, momento: 'cena', nombre: 'Algo liviano', evento_id: cita.id }],
+        [planeada]
+      )
+      expect((await traerPlan(VIERNES, VIERNES))[0].evento_id).toBe(cita.id)
+      const todo = await exportarMisDatos(cuenta)
+      expect(todo.eventos.map((e) => e.id)).toContain(cita.id)
+      expect(todo.plan).toContainEqual(
+        expect.objectContaining({ id: planeada, evento_id: cita.id })
+      )
+
+      await borrarEvento(cita.id)
+      expect(await leer()).toBeUndefined()
+      expect((await traerPlan(VIERNES, VIERNES))[0]).toMatchObject({
+        id: planeada,
+        evento_id: null,
+      })
+      await expect(guardarEvento({ ...cita, yaExiste: true })).rejects.toMatchObject({
+        motivo: 'no_existe',
+      })
+      expect(await leer()).toBeUndefined()
     })
 
     it('día, sensaciones y objetivos', async () => {

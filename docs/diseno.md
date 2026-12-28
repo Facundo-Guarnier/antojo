@@ -35,13 +35,13 @@ Cálida y tranquila: ayuda a elegir y a notar cómo cae la comida, sin retar ni 
 | Mobile o desktop primero | Mobile. Web instalable |
 | Paleta | Semilla `#C2552D` (terracota) y selector con otros colores |
 | Tipografía | Roboto Flex |
-| Navegación | Tres destinos: Hoy (`/`), Comidas (`/comidas`) y Ajustes (`/ajustes`). En el teléfono, barra inferior, con la cuenta en «Más»; desde 600 px, rail o drawer. Semana se suma en la etapa 2; Cocina y Patrones, después |
+| Navegación | Cuatro destinos: Hoy (`/`), Semana (`/semana`), Comidas (`/comidas`) y Ajustes (`/ajustes`). Los eventos (`/eventos`) cuelgan de Semana. En el teléfono, barra inferior, con la cuenta en «Más»; desde 600 px, rail o drawer. Cocina y Patrones, después |
 | Selector de tema | En Ajustes. En las pantallas anteriores al shell (entrar, sin acceso, consentimiento), botón flotante |
 
 ## Reglas propias
 
 - **Calorías y macros van en un resumen chico y se pueden ocultar.** Sin rojo, sin «te pasaste», sin rachas ni puntajes.
 - **Las sensaciones se cargan con un toque, de 1 a 5, y son siempre opcionales.**
-- **Lo íntimo no se ve de pasada**: en la semana, una comida con propósito muestra una marca neutra hasta tocarla.
+- **Lo íntimo no se ve de pasada**: en Hoy y en Semana, todo evento muestra la misma marca neutra hasta tocarla, sin tipo ni nombre.
 - **Un dato que falta se dice** («parcial», «sin dato»); nunca se muestra como cero.
 - **La app habla de coincidencias**: «coincidió con», nunca «te causa».

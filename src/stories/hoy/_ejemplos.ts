@@ -3,11 +3,14 @@ import { claves } from '@/datos/claves'
 import type { Comida } from '@/datos/comidas'
 import type { Dia } from '@/datos/dias'
 import type { Objetivo } from '@/datos/objetivos'
+import type { Evento } from '@/datos/eventos'
+import type { Planeada } from '@/datos/plan'
 import type { ItemRegistrado, Momento, Registro } from '@/datos/registros'
 import type { Sensaciones } from '@/datos/sensaciones'
+import { DIAS_PARA_PREGUNTAR } from '@/components/eventos/describirEvento'
 import { aporte } from '@/lib/nutricion'
 import type { Alimento } from '@/datos/alimentos'
-import { instanteDelDia } from '@/lib/dia'
+import { instanteDelDia, sumarDias } from '@/lib/dia'
 import { ARROZ_COCIDO, CARNE, CATALOGO, GUISO, HUEVO } from '../alimentos/_ejemplos'
 
 /** Todo inventado. Las horas son del reloj de quien mira. */
@@ -115,6 +118,39 @@ export const COMIDAS: Comida[] = [
   comidaDeEjemplo('c-desayuno', 'Avena con banana', 'desayuno'),
 ]
 
+export function planeadaDeEjemplo(
+  dia: string,
+  momento: Momento,
+  cambios: Partial<Planeada> = {}
+): Planeada {
+  const comida = cambios.comida ?? null
+  return {
+    id: `p-${momento}`,
+    dia,
+    momento,
+    nombre: comida?.nombre ?? 'Tarta inventada',
+    comida_id: comida?.id ?? null,
+    comida,
+    tamano: null,
+    kcal: null,
+    evento_id: null,
+    salteada: false,
+    registro: null,
+    ...cambios,
+  }
+}
+
+/** Una habitual, una a ojo, una salteada y una que ya se comió. */
+export const planDe = (dia: string): Planeada[] => [
+  planeadaDeEjemplo(dia, 'desayuno', {
+    comida: COMIDAS[3],
+    registro: { id: 'r-1', nombre: 'Huevos duros', comida_id: null, dia },
+  }),
+  planeadaDeEjemplo(dia, 'almuerzo', { comida: COMIDAS[1] }),
+  planeadaDeEjemplo(dia, 'merienda', { nombre: 'Licuado inventado', salteada: true }),
+  planeadaDeEjemplo(dia, 'cena', { tamano: 'normal' }),
+]
+
 export const OBJETIVO: Objetivo = {
   id: 'o1',
   vigente_desde: '2020-01-01',
@@ -142,6 +178,8 @@ interface Cambios {
   sensaciones?: Partial<Sensaciones>
   comidas?: Comida[]
   recientes?: Registro[]
+  plan?: Planeada[]
+  eventos?: Evento[]
 }
 
 /** Todas las consultas de la pantalla para un día, listas para sembrar. */
@@ -153,9 +191,15 @@ export function datosDeHoy(dia: string, cambios: Cambios = {}): [QueryKey, unkno
     objetivos = [OBJETIVO],
     comidas = COMIDAS,
     recientes = [aOjoDeEjemplo(dia, 'cena', '21:00', 'Pizza en lo de un amigo')],
+    plan = [],
+    eventos = [],
   } = cambios
   return [
     [claves.registrosDelDia(c, dia), registros],
+    [claves.planEntre(c, dia, dia), plan],
+    [claves.eventosEntre(c, dia, dia), eventos],
+    // El rango que se pide mirando hoy.
+    [claves.eventosEntre(c, sumarDias(dia, -DIAS_PARA_PREGUNTAR), sumarDias(dia, 1)), eventos],
     [
       claves.preferencias(c),
       { ocultar_numeros: ocultar, consentimiento_version: 1, consentimiento_en: null },

@@ -71,6 +71,8 @@ const TABLAS = [
   'dias',
   'sensaciones',
   'objetivos',
+  'eventos',
+  'plan',
   'preferencias',
 ] as const
 

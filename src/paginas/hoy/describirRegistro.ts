@@ -1,7 +1,7 @@
 import { escribirCantidad, escribirGramos, escribirKcal } from '@/components/alimentos/cantidades'
 import type { Comida } from '@/datos/comidas'
 import type { ItemRegistrado, Registro, Tamano } from '@/datos/registros'
-import { sumarAportes } from '@/lib/nutricion'
+import { sumarAportes, type Total } from '@/lib/nutricion'
 
 export const NOMBRE_DEL_TAMANO: Record<Tamano, string> = {
   chica: 'Chica',
@@ -17,17 +17,20 @@ function describirItem({ nombre, porcion_nombre, cantidad, gramos }: ItemRegistr
 /** Qué tenía, en una línea. */
 export function describirRegistro(registro: Registro): string {
   if (registro.tipo === 'detallado') return registro.items.map(describirItem).join(' · ')
-  return registro.tamano
-    ? `A ojo · porción ${NOMBRE_DEL_TAMANO[registro.tamano].toLowerCase()}`
-    : 'A ojo'
+  return describirAOjo(registro.tamano)
 }
+
+export const describirAOjo = (tamano: Tamano | null): string =>
+  tamano ? `A ojo · porción ${NOMBRE_DEL_TAMANO[tamano].toLowerCase()}` : 'A ojo'
 
 export const describirComida = (comida: Comida): string =>
   comida.ingredientes.map((i) => i.alimento.nombre).join(' · ')
 
-/** Las calorías de un registro: «350 kcal», «350 kcal, parcial» o «kcal sin dato». */
-export function kcalDelRegistro(registro: Registro): string {
-  const { valor, parcial } = sumarAportes(registro.items).kcal
+export const kcalDelRegistro = (registro: Registro): string =>
+  escribirTotalDeKcal(sumarAportes(registro.items).kcal)
+
+/** «350 kcal», «350 kcal, parcial» o «kcal sin dato». */
+export function escribirTotalDeKcal({ valor, parcial }: Total): string {
   return valor !== null && parcial ? `${escribirKcal(valor)}, parcial` : escribirKcal(valor)
 }
 

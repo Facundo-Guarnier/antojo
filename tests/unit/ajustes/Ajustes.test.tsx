@@ -89,6 +89,9 @@ it('borrar todo pide la palabra, ofrece exportar y no cierra si falla', async ()
   const dialogo = await screen.findByRole('dialog', { name: '¿Borrar todos tus datos?' })
   const confirmar = within(dialogo).getByRole('button', { name: 'Borrar todo' })
   expect(within(dialogo).getByRole('button', { name: 'Exportar mis datos' })).toBeVisible()
+  expect(dialogo).toHaveAccessibleDescription(
+    /lo que planeaste, tus eventos con lo que contestaste/
+  )
   expect(confirmar).toBeDisabled()
   await usuario.type(within(dialogo).getByRole('textbox'), 'borra')
   expect(confirmar).toBeDisabled()
