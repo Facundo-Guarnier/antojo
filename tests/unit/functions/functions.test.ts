@@ -147,7 +147,7 @@ describe('orígenes', () => {
   )
 
   it('sin la variable no entra ningún sitio', async () => {
-    expect((await contestar(ORIGEN, 'POST', { ...ENTORNO, origenes: '' })).status).toBe(403)
+    expect((await contestar(ORIGEN, 'POST', { ...ENTORNO, origenes: [] })).status).toBe(403)
   })
 
   it('en local suma localhost, y nada más', async () => {

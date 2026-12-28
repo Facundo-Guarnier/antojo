@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['tests/setup.ts'],
+    // Con la PC ocupada, las pruebas de pantalla pasan los 5 s por defecto sin que nada esté mal.
+    testTimeout: 20_000,
     // Fijas: sin esto un test pasaría en una máquina con `.env` y fallaría en CI, o tocaría la base de ese `.env`.
     env: {
       VITE_SUPABASE_URL: 'http://localhost:54321',

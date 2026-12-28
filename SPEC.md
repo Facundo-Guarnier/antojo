@@ -22,7 +22,7 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - Escritura de lo comido: alta → RPC `registrar_comida`; cambiar ítems, calorías | nombre de una estimación → `reemplazar_registro`; nombre, momento, hora | tamaño → update de `registros`; borrar uno → delete.
 - Comidas habituales: RPC `guardar_comida`. Borrado total: `borrar_mis_datos`.
 - IA: tablas `claves_ia` & `modelos_ia`, RPC `elegir_modelo_ia`. Edge functions `guardar-clave-ia` | `probar-modelo-ia` | `interpretar-comida`. Campos, límites & errores: `docs/dominio.md`.
-- Secretos de las functions: `ANTOJO_CLAVE_MAESTRA_IA`, `ANTOJO_ORIGENES_PERMITIDOS` (`docs/publicacion.md`).
+- Secreto de las functions: `ANTOJO_CLAVE_MAESTRA_IA` (`docs/publicacion.md`). Orígenes permitidos: en el código, `supabase/functions/_shared/entorno.ts`.
 - Sin lectura de datos de GuarNote.
 
 ## §V INVARIANTS

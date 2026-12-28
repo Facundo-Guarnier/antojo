@@ -9,10 +9,9 @@
   },
   "secretos": {
     "$comentario": "Edge Functions → Secrets del proyecto. Los carga el owner: docs/publicacion.md. Los SUPABASE_* los inyecta Supabase.",
-    "requeridos": ["ANTOJO_CLAVE_MAESTRA_IA", "ANTOJO_ORIGENES_PERMITIDOS"],
+    "requeridos": ["ANTOJO_CLAVE_MAESTRA_IA"],
     "notas": {
-      "ANTOJO_CLAVE_MAESTRA_IA": "32 bytes en base64. Cifra las claves de IA de cada persona: si cambia o se pierde, todas tienen que cargarlas de nuevo.",
-      "ANTOJO_ORIGENES_PERMITIDOS": "Los sitios que pueden llamar a las functions, separados por comas y sin barra final. No es secreto."
+      "ANTOJO_CLAVE_MAESTRA_IA": "32 bytes en base64. Cifra las claves de IA de cada persona: si cambia o se pierde, todas tienen que cargarlas de nuevo."
     }
   }
 }

@@ -7,8 +7,8 @@ export interface Entorno {
   claveAnonima: string
   /** 32 bytes en base64. */
   claveMaestra: string
-  /** Separados por comas. */
-  origenes: string
+  /** Los sitios permitidos, sin barra final. */
+  origenes: readonly string[]
 }
 
 export interface Contexto {
@@ -28,11 +28,7 @@ const LOCALHOST = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 const esLocal = ({ url }: Entorno) => url.startsWith('http://')
 
 export const origenPermitido = (origen: string, entorno: Entorno): boolean =>
-  entorno.origenes
-    .split(',')
-    .map((o) => o.trim())
-    .includes(origen) ||
-  (esLocal(entorno) && LOCALHOST.test(origen))
+  entorno.origenes.includes(origen) || (esLocal(entorno) && LOCALHOST.test(origen))
 
 async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
   const invalido = pedidoInvalido('El pedido no es válido.')

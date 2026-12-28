@@ -29,7 +29,7 @@ export function llamarFunction(
   const nombre = new URL(req.url).pathname.split('/').pop() ?? ''
   const atender = FUNCTIONS[nombre]
   if (!atender) throw new Error(`No hay una function «${nombre}»`)
-  return atender(req, { url, claveAnonima, claveMaestra: CLAVE_MAESTRA, origenes: '' })
+  return atender(req, { url, claveAnonima, claveMaestra: CLAVE_MAESTRA, origenes: [] })
 }
 
 export interface PedidoAlProveedor {

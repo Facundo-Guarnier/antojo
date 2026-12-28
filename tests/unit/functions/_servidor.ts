@@ -16,7 +16,7 @@ export const ENTORNO: Entorno = {
   url: 'https://base.ejemplo.test',
   claveAnonima: 'anonima-de-prueba',
   claveMaestra: MAESTRA,
-  origenes: `https://otro.ejemplo.test, ${ORIGEN}`,
+  origenes: ['https://otro.ejemplo.test', ORIGEN],
 }
 
 export const ID_MODELO = '33333333-3333-4333-8333-333333333333'

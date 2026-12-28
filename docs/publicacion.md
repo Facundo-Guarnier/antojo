@@ -17,9 +17,9 @@ Los pasos 1 a 4 se hacen a mano en paneles web.
 5. **Comprobar**: entrar con una cuenta con acceso y con otra sin acceso (tiene que ver «Sin acceso»), registrar una comida,
    exportar, y ver que la consola no muestre errores de CSP.
 
-## Secretos de la carga por texto con IA
+## Secreto de la carga por texto con IA
 
-Se cargan **antes** de mergear a `main` la versión que trae las edge functions. Si faltan, el despliegue de la base frena sin aplicar
+Se carga **antes** de mergear a `main` la versión que trae las edge functions. Si falta, el despliegue de la base frena sin aplicar
 nada, pero el sitio nuevo sale igual y nadie podría aceptar el consentimiento nuevo.
 
 En Supabase, `Edge Functions → Secrets`:
@@ -33,8 +33,9 @@ En Supabase, `Edge Functions → Secrets`:
   Se pega en el panel y en el gestor de contraseñas, y en ningún otro lado: ni en un `.env`, ni en un chat, ni en GitHub. Después,
   copiar otra cosa y, si está activado, borrarla del historial del portapapeles (`Win + V`).
   Si se pierde o se cambia, nadie pierde datos, pero cada persona tiene que cargar sus claves de nuevo.
-- **`ANTOJO_ORIGENES_PERMITIDOS`**: `https://antojo.guarnold.com.ar`, sin barra final. Si hay más de uno, separados por comas. No es secreto.
-  En local no hace falta: `localhost` ya entra.
+
+Los sitios que pueden llamar a las functions no son un secreto: están en `supabase/functions/_shared/entorno.ts`. Si cambia el
+dominio, se cambia ahí.
 
 Las claves de los proveedores no van acá: cada persona carga la suya en Ajustes.
 
