@@ -1,8 +1,7 @@
 import type { Ref } from 'react'
-import { escribirKcal } from '@/components/alimentos/cantidades'
 import { ListaDeAlimentos, type ControlDeLaLista } from '@/components/alimentos/ListaDeAlimentos'
 import type { ListaEnEdicion } from '@/components/alimentos/useListaDeAlimentos'
-import { Campo } from '@/components/campo'
+import { TotalYNombre } from '@/paginas/hoy/TotalYNombre'
 
 interface Props {
   lista: ListaEnEdicion
@@ -25,8 +24,6 @@ export function AlimentosConNombre({
   onNombre,
   ocultarNumeros,
 }: Props) {
-  const { valor, parcial } = lista.totales.kcal
-
   return (
     <>
       <ListaDeAlimentos
@@ -36,22 +33,13 @@ export function AlimentosConNombre({
         onCrearAlimento={onCrearAlimento}
       />
       {lista.renglones.length > 0 || nombre !== '' ? (
-        <>
-          {ocultarNumeros || lista.renglones.length === 0 ? null : (
-            <p className="px-1 text-m3-body-md text-on-surface-variant">
-              En total, {escribirKcal(valor)}
-              {valor !== null && parcial ? ' (parcial: falta algún dato)' : null}
-            </p>
-          )}
-          <Campo
-            etiqueta="Nombre"
-            apoyo="Para encontrarla después."
-            autoComplete="off"
-            value={nombre}
-            error={errorDelNombre}
-            onChange={(e) => onNombre(e.target.value)}
-          />
-        </>
+        <TotalYNombre
+          totales={lista.renglones.length > 0 ? lista.totales : null}
+          nombre={nombre}
+          errorDelNombre={errorDelNombre}
+          onNombre={onNombre}
+          ocultarNumeros={ocultarNumeros}
+        />
       ) : null}
     </>
   )

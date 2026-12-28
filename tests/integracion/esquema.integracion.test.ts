@@ -45,8 +45,8 @@ function correrSql(archivo: string, mutacion = '') {
 
 describe.skipIf(!ACTIVO)('permisos y funciones en la base', { timeout: 60_000 }, () => {
   it.each([
-    ['permisos.sql', 315],
-    ['registro.sql', 100],
+    ['permisos.sql', 368],
+    ['registro.sql', 123],
   ])('%s', (archivo, minimo) => {
     const r = correrSql(archivo)
     expect(r.fallas).toEqual([])
@@ -105,6 +105,36 @@ const MUTACIONES: [nombre: string, archivo: string, sql: string, falla: string][
     'permisos.sql',
     "ALTER POLICY registros_update ON antojo.registros WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
     'registros: no se atan a un plan ajeno',
+  ],
+  [
+    'claves de IA: se leen las de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY claves_ia_select ON antojo.claves_ia USING (true);',
+    'claves_ia: otra persona no lee lo de ana',
+  ],
+  [
+    'modelos de IA: se borran los de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY modelos_ia_select ON antojo.modelos_ia USING (true); ALTER POLICY modelos_ia_delete ON antojo.modelos_ia USING (true);',
+    'modelos_ia: otra persona no borra lo de ana',
+  ],
+  [
+    'elegir un modelo no controla de quién es',
+    'permisos.sql',
+    "CREATE OR REPLACE FUNCTION antojo.elegir_modelo_ia(p_id UUID) RETURNS VOID LANGUAGE sql SET search_path = '' AS 'SELECT NULL';",
+    'elegir_modelo_ia: no elige el de otra persona',
+  ],
+  [
+    'una clave entra sin cifrar',
+    'registro.sql',
+    'ALTER TABLE antojo.claves_ia DROP CONSTRAINT claves_ia_cifrada_check;',
+    'clave: sin cifrar no entra',
+  ],
+  [
+    'sigue valiendo el consentimiento anterior',
+    'permisos.sql',
+    "CREATE OR REPLACE FUNCTION antojo.consintio() RETURNS BOOLEAN LANGUAGE sql STABLE SET search_path = '' AS 'SELECT EXISTS (SELECT 1 FROM antojo.preferencias p WHERE p.dueno = auth.uid() AND p.consentimiento_version >= 1)';",
+    'consentimiento: con la anterior no escribe',
   ],
   [
     'una planeada admite varios registros',

@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import type { Page } from '@playwright/test'
+import { anota, numerosDe } from '../apoyo/functions-de-ia'
 import {
   abrirPlanear,
   abrirRegistrar,
@@ -7,6 +8,7 @@ import {
   anotarAOjo,
   ARROZ,
   completarEvento,
+  configurarIA,
   crearHabitual,
   diaDesdeHoy,
   empezar,
@@ -16,6 +18,7 @@ import {
   tarjetaDeHoy,
   titulo,
 } from './apoyo/pasos'
+import { servirFunctionsDeIA } from './apoyo/ia'
 import { expect, test } from './apoyo/prueba'
 
 /** `axe-core` ya viene con `eslint-plugin-jsx-a11y`. */
@@ -118,6 +121,40 @@ for (const modo of ['light', 'dark'] as const) {
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
       await revisar(page, ruta)
     }
+  })
+}
+
+for (const modo of ['light', 'dark'] as const) {
+  test(`la carga por texto no tiene violaciones de accesibilidad (${modo})`, async ({
+    page,
+    cuenta,
+  }) => {
+    await page.emulateMedia({ colorScheme: modo })
+    await empezar(page, cuenta)
+    await servirFunctionsDeIA(page)
+    await page.goto('/ajustes/ia')
+    await expect(page.getByText('Sin clave')).toHaveCount(4)
+    await revisar(page, 'IA sin configurar')
+    await page.getByRole('button', { name: 'Cargar la clave de Gemini' }).click()
+    await revisar(page, 'cargar una clave')
+    await configurarIA(page)
+    await revisar(page, 'IA configurada')
+    await page.getByRole('button', { name: 'Agregar modelo' }).click()
+    await revisar(page, 'agregar un modelo')
+
+    await servirFunctionsDeIA(page, (pedido) =>
+      anota([
+        { fragmento: 'arroz', ...numerosDe(pedido, ARROZ), cantidad: 1 },
+        { fragmento: 'algo raro', cantidad: 1 },
+      ])
+    )
+    await page.goto('/')
+    const hoja = await abrirRegistrar(page, 'Escribir')
+    await hoja.getByLabel('Qué comiste').fill('arroz y algo raro')
+    await revisar(page, 'escribir')
+    await hoja.getByRole('button', { name: 'Interpretar' }).click()
+    await expect(hoja.getByRole('heading', { name: 'Esto entendimos' })).toBeVisible()
+    await revisar(page, 'lo entendido')
   })
 }
 

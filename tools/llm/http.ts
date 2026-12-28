@@ -16,11 +16,32 @@ export function httpDeLLMError(error: LLMError): { status: number; error: string
     case 'rate_limit':
       return { status: 429, error: 'Demasiadas consultas seguidas. Esperá unos segundos.' }
     case 'no_credits':
-      return { status: 402, error: 'Créditos de IA agotados.' }
+      return {
+        status: 402,
+        error: 'Se agotaron los créditos de IA o se llegó al límite de gasto del proveedor.',
+      }
     case 'auth':
       // 400 y ⊥ 401: el 401 de esta API significa "vos ⊥ estás logueado", que es otra cosa.
       // Acá el que ⊥ sirve es la API key del proveedor, y con BYOK la cargó el usuario.
       return { status: 400, error: 'La API key de IA no es válida. Revisala en Configuración.' }
+    case 'model_not_found':
+      return {
+        status: 400,
+        error:
+          'El proveedor no reconoce ese modelo o no está disponible con esa clave. Revisá su ID en Configuración.',
+      }
+    case 'unsupported':
+      return {
+        status: 400,
+        error:
+          'Ese modelo no acepta lo que esta función necesita (herramientas o imágenes). Elegí otro en Configuración.',
+      }
+    case 'no_private_provider':
+      return {
+        status: 400,
+        error:
+          'Ningún proveedor de ese modelo garantiza que no guarda los datos. Elegí otro en Configuración.',
+      }
     case 'bad_request':
       // Bug nuestro: la request salió mal armada. ⊥ hay nada que el usuario pueda hacer.
       return { status: 500, error: 'Error interno armando la consulta de IA.' }

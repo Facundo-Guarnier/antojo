@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 import { diaDeHoy, sumarDias } from '../../../src/lib/dia'
+import { CLAVE_DE_MENTIRA, MODELO } from '../../apoyo/functions-de-ia'
+import { servirFunctionsDeIA } from './ia'
 import { expect } from './prueba'
 
 /** Alimentos del catálogo piloto (`supabase/migrations/*_catalogo_piloto.sql`). */
@@ -36,7 +38,7 @@ export async function empezar(page: Page, cuenta: { email: string; clave: string
 export const irA = (page: Page, destino: 'Hoy' | 'Semana' | 'Comidas' | 'Ajustes') =>
   page.getByRole('link', { name: destino, exact: true }).click()
 
-export async function abrirRegistrar(page: Page, pestana?: 'Alimentos' | 'A ojo') {
+export async function abrirRegistrar(page: Page, pestana?: 'Alimentos' | 'A ojo' | 'Escribir') {
   await page.getByRole('button', { name: 'Registrar', exact: true }).click()
   const hoja = page.getByRole('dialog')
   await expect(hoja).toBeVisible()
@@ -138,8 +140,45 @@ export async function expectSinDesborde(page: Page) {
   await expect.poll(sobra).toBeLessThanOrEqual(0)
 }
 
+/** En Ajustes → IA. La clave se la guarda la function de verdad: hace falta `servirFunctionsDeIA`. */
+export async function cargarClave(page: Page, proveedor: string, clave: string) {
+  await page
+    .getByRole('button', { name: `la clave de ${proveedor}` })
+    .first()
+    .click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Clave', { exact: true }).fill(clave)
+  await dialogo.getByRole('button', { name: 'Guardar clave' }).click()
+}
+
+export async function agregarModelo(page: Page, proveedor: string, modelo: string, nombre = '') {
+  await page.getByRole('button', { name: 'Agregar modelo' }).click()
+  const dialogo = page.getByRole('dialog')
+  const lista = dialogo.getByRole('combobox', { name: 'Proveedor' })
+  if ((await lista.textContent()) !== proveedor) {
+    await lista.click()
+    await page.getByRole('option', { name: proveedor }).click()
+  }
+  await dialogo.getByLabel('Id del modelo').fill(modelo)
+  if (nombre) await dialogo.getByLabel('Nombre (opcional)').fill(nombre)
+  await dialogo.getByRole('button', { name: 'Agregar', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByRole('radio', { name: nombre || modelo })).toBeVisible()
+}
+
+/** Una clave y un modelo de Claude, que queda elegido. Termina en esa pantalla. */
+export async function configurarIA(page: Page) {
+  await page.goto('/ajustes/ia')
+  await cargarClave(page, 'Claude', CLAVE_DE_MENTIRA)
+  await expect(page.getByText(`Termina en ${CLAVE_DE_MENTIRA.slice(-4)}`)).toBeVisible()
+  await agregarModelo(page, 'Claude', MODELO)
+  await expect(page.getByRole('radio', { name: MODELO })).toBeChecked()
+}
+
 /** Una fila propia, por lo menos, en cada tabla. Termina en Ajustes. */
 export async function cargarDeTodo(page: Page) {
+  await servirFunctionsDeIA(page)
+  await configurarIA(page)
   await crearHabitual(page, 'Arroz con lentejas')
   await crearAlimento(page, 'Budín casero')
   await irA(page, 'Hoy')

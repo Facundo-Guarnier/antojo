@@ -9,13 +9,16 @@ interface Props {
   /** Por qué no se pudo guardar. */
   fallo: string | null
   onCancelar: () => void
+  /** Botones de 48 px. */
+  grande?: boolean
 }
 
 /** Si no, al apretar el campo mostraría su error, los botones se correrían y el clic se perdería. */
 const sinMoverElFoco = (e: MouseEvent) => e.preventDefault()
 
 /** El final de todo formulario: el aviso si falló, «Cancelar» y el botón que guarda. */
-export function PieDeFormulario({ accion, guardando, fallo, onCancelar }: Props) {
+export function PieDeFormulario({ accion, guardando, fallo, onCancelar, grande }: Props) {
+  const size = grande ? 'lg' : undefined
   return (
     <div className="flex flex-col gap-4">
       {fallo ? (
@@ -27,13 +30,14 @@ export function PieDeFormulario({ accion, guardando, fallo, onCancelar }: Props)
         <Button
           type="button"
           variant="text"
+          size={size}
           onMouseDown={sinMoverElFoco}
           onClick={onCancelar}
           disabled={guardando}
         >
           Cancelar
         </Button>
-        <Button type="submit" onMouseDown={sinMoverElFoco} disabled={guardando}>
+        <Button type="submit" size={size} onMouseDown={sinMoverElFoco} disabled={guardando}>
           {guardando ? <Spinner /> : null}
           {guardando ? 'Guardando…' : accion}
         </Button>

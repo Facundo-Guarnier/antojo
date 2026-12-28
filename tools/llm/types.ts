@@ -27,9 +27,33 @@ export interface LLMToolCall {
   arguments: Record<string, unknown>
 }
 
+/** Imagen adjunta a un mensaje del usuario. */
+export interface LLMImagen {
+  /** `image/jpeg`, `image/png` o `image/webp`: los que aceptan los tres proveedores. */
+  mimeType: string
+  /** Base64 pelado, sin el prefijo `data:`. */
+  data: string
+}
+
+/**
+ * Lo que un proveedor pide que se le devuelva tal cual en la vuelta siguiente: los bloques
+ * `thinking` de Claude, los pasos `thought` de Gemini. Sin eso rechazan la llamada con 400.
+ *
+ * El llamador lo copia de `LLMResult` al mensaje `assistant` y no lo mira. Un adapter ignora el que
+ * no es suyo (`proveedor`) y arma el mensaje desde `content` y `toolCalls`.
+ */
+export interface EstadoProveedor {
+  proveedor: string
+  datos: unknown
+}
+
 export interface LLMMessage {
   role: LLMRole
   content: string
+  /** Solo con `role: 'user'`. */
+  imagenes?: LLMImagen[]
+  /** Solo con `role: 'assistant'` — el `estado` del `LLMResult` que produjo este mensaje. */
+  estado?: EstadoProveedor
   /** Solo con `role: 'tool'` — a qué `LLMToolCall` responde. */
   toolCallId?: string
   /** Solo con `role: 'assistant'` — lo que el modelo pidió ejecutar. */
@@ -47,6 +71,7 @@ export interface LLMRequest {
   model: string
   messages: LLMMessage[]
   tools?: LLMTool[]
+  /** Preferencia, ⊥ garantía: Claude y Gemini ⊥ la aceptan, y sus adapters la omiten. */
   temperature?: number
   maxTokens?: number
   /**
@@ -55,6 +80,12 @@ export interface LLMRequest {
    * `canceled`.
    */
   signal?: AbortSignal
+  /**
+   * Solo proveedores que no guardan ni usan lo que se manda. Lo cumple OpenRouter, que reparte entre
+   * terceros: si ninguno sirve, `LLMError` `no_private_provider`. En los directos lo decide la cuenta
+   * del usuario, y lo ignoran.
+   */
+  sinRecopilacion?: boolean
 }
 
 export interface LLMUsage {
@@ -73,6 +104,8 @@ export interface LLMResult {
   model: string
   usage?: LLMUsage
   finishReason: LLMFinishReason
+  /** Va en el mensaje `assistant` si la conversación sigue (vuelta de herramientas). */
+  estado?: EstadoProveedor
 }
 
 /**
@@ -86,6 +119,9 @@ export type LLMErrorKind =
   | 'auth' // 401 — clave inválida o ausente
   | 'rate_limit' // 429 — esperar
   | 'no_credits' // 402 — ⊥ se arregla reintentando
+  | 'model_not_found' // 404 — el proveedor ⊥ conoce ese id: lo cargó mal el usuario, o se dio de baja
+  | 'unsupported' // el id está bien, pero ese modelo ⊥ acepta herramientas o imágenes
+  | 'no_private_provider' // 404 — con `sinRecopilacion`, ningún proveedor de ese modelo cumple
   | 'bad_request' // 400 — la request está mal armada; es un bug nuestro
   | 'provider_error' // 5xx
   | 'network' // ⊥ hubo respuesta

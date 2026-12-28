@@ -16,6 +16,7 @@ import {
   tarjetaDeHoy,
   titulo,
 } from './apoyo/pasos'
+import { MODELO } from '../apoyo/functions-de-ia'
 import { expect, test } from './apoyo/prueba'
 
 test.beforeEach(({ page, cuenta }) => empezar(page, cuenta))
@@ -104,12 +105,18 @@ test('exportar baja un archivo con todo lo propio', async ({ page, cuenta }) => 
     dias: [{ completo: true, notas: 'Una nota mía.' }],
     plan: [{ nombre: 'Sopa planeada', kcal: 180, salteada: false }],
     eventos: [{ tipo: 'reunion', criterios: ['liviano'] }],
-    preferencias: [{ consentimiento_version: 1 }],
+    preferencias: [{ consentimiento_version: 2 }],
+    modelos_ia: [{ proveedor: 'claude', modelo: MODELO, predeterminado: true }],
   })
+  // De la clave, solo de qué proveedor es: ni la clave, ni cifrada, ni en qué termina.
+  const fecha = expect.any(String)
+  expect(datos.claves_ia).toEqual([{ proveedor: 'claude', created_at: fecha, updated_at: fecha }])
+  expect(JSON.stringify(datos)).not.toMatch(/cifrada|pista/)
   for (const [tabla, filas] of Object.entries(filasDe(cuenta))) {
     // Con 0 y 0 no se probaría nada.
     expect(filas, tabla).toBeGreaterThan(0)
     expect(datos[tabla], tabla).toHaveLength(filas)
+    if (tabla === 'claves_ia') continue
     for (const fila of datos[tabla]) {
       expect(fila.dueno ?? fila.alimento?.dueno, tabla).toBe(cuenta.id)
     }

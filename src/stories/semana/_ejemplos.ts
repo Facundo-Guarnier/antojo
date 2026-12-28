@@ -115,7 +115,7 @@ export function datosDeSemana(dia: string, cambios: Cambios = {}): [QueryKey, un
     [claves.eventosEntre(c, lunes, domingo), eventos],
     [
       claves.preferencias(c),
-      { ocultar_numeros: ocultar, consentimiento_version: 1, consentimiento_en: null },
+      { ocultar_numeros: ocultar, consentimiento_version: 2, consentimiento_en: null },
     ],
     [claves.objetivos(c), objetivos],
     [claves.comidas(c), comidas],

@@ -258,6 +258,44 @@ BEGIN
   PERFORM pg_temp.espera('evento: la comida planeada queda', pg_temp.del_plan('plan1'), 'nadie');
 END $$;
 
+-- ── IA: claves y modelos ─────────────────────────────────────────────────────
+
+DO $$
+DECLARE
+  v_cifrada CONSTANT TEXT := 'v1.' || repeat('A', 16) || '.' || repeat('B', 40);
+  c_clave CONSTANT TEXT := 'INSERT INTO antojo.claves_ia (proveedor, cifrada, pista) VALUES (%L, %L, %L)';
+  c_modelo CONSTANT TEXT := 'INSERT INTO antojo.modelos_ia (id, proveedor, modelo, predeterminado) VALUES (%L, %L, %L, %L)';
+  c_elegir CONSTANT TEXT := 'SELECT antojo.elegir_modelo_ia(%L)';
+  m1 UUID := pg_temp.id_de('ana', 'modelo-1');
+  m2 UUID := pg_temp.id_de('ana', 'modelo-2');
+BEGIN
+  PERFORM pg_temp.espera('clave: se guarda cifrada', pg_temp.como('ana', format(c_clave, 'claude', v_cifrada, 'abcd')), '1');
+  PERFORM pg_temp.espera('clave: una por proveedor', pg_temp.como('ana', format(c_clave, 'claude', v_cifrada, 'abcd')), '23505');
+  PERFORM pg_temp.espera('clave: sin cifrar no entra', pg_temp.como('ana', format(c_clave, 'grok', 'una-clave-inventada-sin-cifrar', 'frar')), '23514');
+  PERFORM pg_temp.espera('clave: una enorme no entra', pg_temp.como('ana', format(c_clave, 'grok', v_cifrada || repeat('C', 1000), 'abcd')), '23514');
+  PERFORM pg_temp.espera('clave: la pista son 4 caracteres', pg_temp.como('ana', format(c_clave, 'grok', v_cifrada, 'abcde')), '23514');
+  PERFORM pg_temp.espera('clave: otro proveedor no entra', pg_temp.como('ana', format(c_clave, 'otro', v_cifrada, 'abcd')), '23514');
+
+  PERFORM pg_temp.espera('modelo: se agrega', pg_temp.como('ana', format(c_modelo, m1, 'claude', 'modelo-uno', true)), '1');
+  PERFORM pg_temp.espera('modelo: en OpenRouter va con barra', pg_temp.como('ana', format(c_modelo, m2, 'openrouter', 'empresa/modelo-dos', false)), '1');
+  PERFORM pg_temp.espera('modelo: en OpenRouter sin barra no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'openrouter', 'modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: en los demás con barra no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'empresa/modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: con espacios no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'un modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: repetido no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'claude', 'modelo-uno', false)), '23505');
+  PERFORM pg_temp.espera('modelo: otra persona puede tener el mismo', pg_temp.como('beto', format(c_modelo, pg_temp.id_de('beto', 'modelo-1'), 'claude', 'modelo-uno', true)), '1');
+  PERFORM pg_temp.espera('modelo: un solo predeterminado', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'modelo-tres', true)), '23505');
+
+  PERFORM pg_temp.espera('elegir: cambia el predeterminado', pg_temp.como('ana', format(c_elegir, m2)), '1');
+  PERFORM pg_temp.espera('elegir: queda solo ese', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('ana', 'cuenta') AND predeterminado), 'empresa/modelo-dos');
+  PERFORM pg_temp.espera('elegir: repetirlo no cambia nada', pg_temp.como('ana', format(c_elegir, m2)), '1');
+  PERFORM pg_temp.espera('elegir: uno que no existe', pg_temp.como('ana', format(c_elegir, gen_random_uuid())), '22023 no_existe');
+  PERFORM pg_temp.espera('elegir: sin decir cuál', pg_temp.como('ana', 'SELECT antojo.elegir_modelo_ia(NULL)'), '22023 no_existe');
+  PERFORM pg_temp.espera('elegir: si falla, sigue el que estaba', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('ana', 'cuenta') AND predeterminado), 'empresa/modelo-dos');
+  PERFORM pg_temp.espera('elegir: el de beto no cambia', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('beto', 'cuenta') AND predeterminado), 'modelo-uno');
+END $$;
+
+INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (pg_temp.id_de('beto', 'cuenta'), 'grok', 'v1.' || repeat('A', 16) || '.' || repeat('B', 40), 'abcd');
+
 -- ── Borrar mis datos ─────────────────────────────────────────────────────────
 
 INSERT INTO antojo.dias (dueno, dia, notas) SELECT pg_temp.id_de(q, 'cuenta'), '2026-03-10', 'x' FROM unnest(ARRAY['ana', 'beto']) q;

@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 import { leerEntorno } from './apoyo/entorno'
+import { servirFunctionsDeIA } from './apoyo/ia'
 import {
   abrirRegistrar,
   anotarAOjo,
   completarEvento,
+  configurarIA,
   crearHabitual,
   empezar,
   irA,
@@ -87,6 +89,11 @@ test('con la CSP de producción se puede usar todo, sin ninguna violación', asy
   await planearAOjo(page, 'Sopa planeada')
   await page.goto('/eventos/nuevo')
   await completarEvento(page, { tipo: 'Reunión', criterios: ['liviano'] })
+
+  await servirFunctionsDeIA(page)
+  await configurarIA(page)
+  await page.getByRole('button', { name: /^Probar/ }).click()
+  await expect(page.getByText('Funciona.')).toBeVisible()
 
   await irA(page, 'Ajustes')
   await page.getByRole('button', { name: /tema/i }).first().click()

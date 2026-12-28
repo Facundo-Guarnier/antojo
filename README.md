@@ -2,20 +2,20 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: el plan semanal, el registro, los eventos, los objetivos y el cierre del día. Lo demás está planificado.
+> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: el plan semanal, el registro, la carga por texto, los eventos, los objetivos y el cierre del día. Lo demás está planificado.
 
 ## Qué hace hoy
 
 - **Hoy**: registrar una comida habitual en dos toques, buscar alimentos o estimar rápido lo que comiste afuera. Calorías y macros contra tu objetivo, y se pueden ocultar.
+- **Carga por texto**, opcional: escribir «dos empanadas y una cerveza», corregir lo que se entendió y recién ahí registrar. Usa tu propia clave de OpenRouter, Gemini, Claude o Grok. La IA solo reconoce los alimentos: los valores salen siempre del catálogo.
 - **Semana**: planear cada comida, copiar la semana anterior y confirmar desde Hoy con «Comí esto», «Comí otra cosa» o «Lo salteé».
 - **Eventos**: antes de una cita, un entrenamiento o un día exigente, tus criterios y sugerencias con su fuente; después, un «¿cómo salió?» opcional. Fuera del evento solo se ve una marca neutra.
 - **Cierre del día**: energía, digestión, deseo, sueño y notas. Todo opcional.
-- **Comidas**: tus comidas habituales y tus alimentos, además de un catálogo de 319. Lo revisó una IA, no una persona, y 26 siguen en duda: [cómo se armó](docs/catalogo.md).
-- **Ajustes**: objetivos, apariencia, y exportar o borrar tus datos.
+- **Comidas**: tus comidas habituales y tus alimentos, además de un catálogo de 326. Lo revisó una IA, no una persona, y 15 siguen en duda: [cómo se armó](docs/catalogo.md).
+- **Ajustes**: objetivos, apariencia, claves y modelos de IA, y exportar o borrar tus datos.
 
 ## Qué falta
 
-- **Carga por texto**: escribir «dos empanadas y una cerveza» y confirmar lo que se entendió.
 - **Cocina**: recetas, tandas, sobras y lista de compras que se tacha sin conexión.
 - **Patrones**: con qué coincidió cada cosa, sin afirmar causas.
 
@@ -27,6 +27,7 @@ Antojo no da consejos médicos. No pregunta por alergias, embarazo ni medicació
 
 - Cada persona ve solo sus datos, y puede exportarlos y borrarlos de verdad.
 - Los datos no van cifrados campo por campo: quien administra la base puede leerlos. La app lo avisa y pide consentimiento antes de guardar algo.
+- La carga por texto manda lo que escribís ahí al proveedor de IA que configuraste. Antojo no guarda ese texto, y sin configurarla no sale nada. Las claves de IA sí se guardan cifradas y no se vuelven a mostrar.
 - Sin analítica de terceros.
 
 ## Stack
@@ -58,7 +59,7 @@ docs/       dominio, evidencia y diseño
 plans/      qué se va a construir y por qué
 public/     cabeceras de seguridad y archivos estáticos
 src/        la app
-supabase/   migraciones
+supabase/   migraciones y edge functions
 tests/      pruebas
 tools/      verificadores y despliegue
 ```
@@ -75,9 +76,10 @@ tools/      verificadores y despliegue
 
 ## Datos nutricionales
 
-El catálogo usa dos fuentes:
+El catálogo usa estas fuentes:
 
-- [USDA FoodData Central](https://fdc.nal.usda.gov/), de dominio público, para los valores nutricionales.
+- [USDA FoodData Central](https://fdc.nal.usda.gov/), de dominio público, para casi todos los valores nutricionales.
+- Las etiquetas que publican las marcas, para 16 productos argentinos.
 - La encuesta argentina ENNyS 2 (CC BY 4.0), para ver qué alimentos comunes faltan.
 
 ## Licencia

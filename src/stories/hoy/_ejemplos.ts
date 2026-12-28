@@ -202,7 +202,7 @@ export function datosDeHoy(dia: string, cambios: Cambios = {}): [QueryKey, unkno
     [claves.eventosEntre(c, sumarDias(dia, -DIAS_PARA_PREGUNTAR), sumarDias(dia, 1)), eventos],
     [
       claves.preferencias(c),
-      { ocultar_numeros: ocultar, consentimiento_version: 1, consentimiento_en: null },
+      { ocultar_numeros: ocultar, consentimiento_version: 2, consentimiento_en: null },
     ],
     [claves.objetivos(c), objetivos],
     [claves.dia(c, dia), { ...diaVacio(dia), ...cambios.dia }],

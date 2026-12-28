@@ -69,6 +69,33 @@ export type Database = {
         }
         Relationships: []
       }
+      claves_ia: {
+        Row: {
+          cifrada: string
+          created_at: string
+          dueno: string
+          pista: string
+          proveedor: string
+          updated_at: string
+        }
+        Insert: {
+          cifrada: string
+          created_at?: string
+          dueno?: string
+          pista: string
+          proveedor: string
+          updated_at?: string
+        }
+        Update: {
+          cifrada?: string
+          created_at?: string
+          dueno?: string
+          pista?: string
+          proveedor?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       comidas: {
         Row: {
           archivada_en: string | null
@@ -252,6 +279,42 @@ export type Database = {
             referencedColumns: ['id']
           },
         ]
+      }
+      modelos_ia: {
+        Row: {
+          created_at: string
+          dueno: string
+          id: string
+          modelo: string
+          nombre: string | null
+          predeterminado: boolean
+          probado_en: string | null
+          proveedor: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          dueno?: string
+          id?: string
+          modelo: string
+          nombre?: string | null
+          predeterminado?: boolean
+          probado_en?: string | null
+          proveedor: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dueno?: string
+          id?: string
+          modelo?: string
+          nombre?: string | null
+          predeterminado?: boolean
+          probado_en?: string | null
+          proveedor?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       objetivos: {
         Row: {
@@ -606,6 +669,7 @@ export type Database = {
         Args: { p_instante: string; p_zona: string }
         Returns: string
       }
+      elegir_modelo_ia: { Args: { p_id: string }; Returns: undefined }
       exigir_escritura: { Args: never; Returns: undefined }
       guardar_comida: { Args: { p: Json }; Returns: string }
       mfa_cumplido: { Args: never; Returns: boolean }

@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Download, Eye, Stethoscope, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Download, Eye, Send, Stethoscope, type LucideIcon } from 'lucide-react'
 
 const PUNTOS: { icono: LucideIcon; titulo: string; texto: string }[] = [
   {
@@ -11,6 +11,12 @@ const PUNTOS: { icono: LucideIcon; titulo: string; texto: string }[] = [
     icono: Download,
     titulo: 'Los podés exportar y borrar',
     texto: 'Cuando quieras. Lo que borrás se elimina de verdad, no queda oculto.',
+  },
+  {
+    icono: Send,
+    titulo: 'La carga por texto usa una IA externa, y es opcional',
+    texto:
+      'Solo si la usás, lo que escribís ahí se manda al proveedor de IA que configuraste, con tu clave. Antojo no guarda ese texto.',
   },
   {
     icono: ChartNoAxesColumn,

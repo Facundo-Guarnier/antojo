@@ -1,5 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { useListaDeAlimentos } from '@/components/alimentos/useListaDeAlimentos'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  useListaDeAlimentos,
+  type ListaEnEdicion,
+} from '@/components/alimentos/useListaDeAlimentos'
 import { useConfirmar } from '@/components/dialogo-confirmar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -26,10 +30,13 @@ import { resolverCuando } from '@/paginas/hoy/cuando'
 import { nombrePropuesto } from '@/paginas/hoy/describirRegistro'
 import { nombreDelDia } from '@/paginas/hoy/diaDeLaVista'
 import { leer, unNombre } from '@/paginas/hoy/formularios'
+import { CargaPorTexto } from '@/paginas/hoy/escribir/CargaPorTexto'
+import { useCargaEscrita } from '@/paginas/hoy/escribir/useCargaEscrita'
 import { Hoja } from '@/paginas/hoy/Hoja'
 import { LoDeSiempre } from '@/paginas/hoy/LoDeSiempre'
 import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
 import { OfrecerHabitual, type Oferta } from '@/paginas/hoy/OfrecerHabitual'
+import { TotalYNombre } from '@/paginas/hoy/TotalYNombre'
 import { useAhora } from '@/paginas/hoy/useAhora'
 import { useCrearAlimento } from '@/paginas/hoy/useCrearAlimento'
 
@@ -37,6 +44,8 @@ const PESTANAS = [
   { value: 'siempre', label: 'Lo de siempre' },
   { value: 'alimentos', label: 'Alimentos' },
   { value: 'a-ojo', label: 'A ojo' },
+  // Al final: en 320 px no entran las cuatro, y esta queda asomada.
+  { value: 'escribir', label: 'Escribir' },
 ]
 
 interface Props {
@@ -52,7 +61,8 @@ interface Props {
 
 /**
  * Registrar lo comido. Nace abierta y se cierra sola: para abrirla otra vez se monta con otra `key`, así cada vez arranca
- * vacía. El día y la hora que se proponen quedan fijos desde que se abre, aunque mientras tanto den las 04:00.
+ * vacía, salvo el texto de «Escribir» si se fue a Ajustes sin registrarlo. El día y la hora que se proponen quedan fijos
+ * desde que se abre, aunque mientras tanto den las 04:00.
  */
 export function HojaDeRegistrar({
   dia: diaAlAbrir,
@@ -71,12 +81,16 @@ export function HojaDeRegistrar({
   })
   const ahora = useAhora()
   const [abierta, setAbierta] = useState(true)
-  const [pestana, setPestana] = useState('siempre')
   const [momento, setMomento] = useState<Momento | null>(enLugarDe?.momento ?? null)
   const [hora, setHora] = useState<string | null>(null)
   const lista = useListaDeAlimentos()
   const alimentoNuevo = useCrearAlimento(lista)
   const [nombre, setNombre] = useState<string | null>(null)
+  const escrita = useCargaEscrita()
+  const [pestana, setPestana] = useState(escrita.texto.trim() ? 'escribir' : 'siempre')
+  const [nombreDeLoEscrito, setNombreDeLoEscrito] = useState<string | null>(null)
+  const navegar = useNavigate()
+  const [salirA, setSalirA] = useState<string | null>(null)
   const [estimacion, setEstimacion] = useState(ESTIMACION_VACIA)
   const [mostrarErrores, setMostrarErrores] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -94,11 +108,20 @@ export function HojaDeRegistrar({
   const cuando = resolverCuando({ dia, zona, esHoy, referencia, ahora, momento, hora })
   const propuesto = nombrePropuesto(lista.renglones.map((r) => r.alimento.nombre))
   const nombreDeLaLista = nombre ?? propuesto
-  const hayAlgoCargado =
+  const elDeLoEscrito =
+    nombreDeLoEscrito ?? nombrePropuesto(escrita.renglones.map((r) => r.alimento.nombre))
+  const hayMasQueTexto =
+    escrita.entendidos.length > 0 ||
     alimentoNuevo.abierto ||
     lista.renglones.length > 0 ||
     estimacion.nombre.trim() !== '' ||
     estimacion.kcal !== ''
+  const hayAlgoCargado = escrita.texto.trim() !== '' || hayMasQueTexto
+
+  // Con la hoja abierta, salir de la pantalla la cierra en vez de salir.
+  useEffect(() => {
+    if (!abierta && salirA) void navegar(salirA)
+  }, [abierta, salirA, navegar])
 
   async function cerrar() {
     if (ofrecida) {
@@ -112,7 +135,25 @@ export function HojaDeRegistrar({
       })
       if (!descartar) return
     }
+    escrita.cancelar()
+    escrita.escribir('')
     setAbierta(false)
+  }
+
+  /** El texto se conserva: se vuelve a arreglar la clave, no a escribir todo de nuevo. */
+  async function irAAjustes() {
+    if (hayMasQueTexto) {
+      const salir = await confirmar({
+        titulo: '¿Ir a Ajustes sin registrar?',
+        descripcion: 'Se pierde lo que cargaste en esta hoja, menos el texto que escribiste.',
+        accion: 'Ir a Ajustes',
+        cancelar: 'Seguir cargando',
+      })
+      if (!salir) return
+    }
+    escrita.cancelar()
+    setAbierta(false)
+    setSalirA('/ajustes/ia')
   }
 
   async function registrar(
@@ -139,6 +180,7 @@ export function HojaDeRegistrar({
         zona,
         plan_id: enLugarDe?.id,
       })
+      escrita.escribir('')
       const avisar = () => onRegistrado(registrado, que, cuando.momento)
       // Si la planeada ya tenía un registro, no se cargó nada nuevo.
       if (ofrecer && !(enLugarDe && registrado.repetido)) {
@@ -164,32 +206,51 @@ export function HojaDeRegistrar({
     return entrada.tipo === 'estimacion' ? registrarEstimacion(entrada) : registrarComida(entrada)
   }
 
-  function registrarLista(evento: FormEvent) {
-    evento.preventDefault()
+  function registrarAlimentos(
+    {
+      renglones,
+      items,
+      ingredientes,
+    }: Pick<ListaEnEdicion, 'renglones' | 'items' | 'ingredientes'>,
+    elNombre: string,
+    clave: string
+  ) {
     setMostrarErrores(true)
-    const { items, ingredientes } = lista
     if (!items || !ingredientes) {
       setError(
-        lista.renglones.length === 0
+        renglones.length === 0
           ? 'Agregá al menos un alimento.'
           : 'Revisá las cantidades: hay una que no sirve.'
       )
       return
     }
-    const { valor } = leer(unNombre, nombreDeLaLista)
+    const { valor } = leer(unNombre, elNombre)
     if (valor === undefined) return
     const yaEsHabitual = (comidas.data ?? []).some(
       (c) => normalizar(c.nombre) === normalizar(valor)
     )
     void registrar(
       valor,
-      'alimentos',
+      clave,
       (cuandoFue) =>
         registrarComida({ ...cuandoFue, momento: cuando.momento, nombre: valor, items }),
       items.length > 1 && !yaEsHabitual
         ? { nombre: valor, momento: cuando.momento, ingredientes }
         : null
     )
+  }
+
+  function registrarLoEscrito() {
+    const [pendiente] = escrita.pendientes
+    if (pendiente) {
+      setError(
+        pendiente.fragmento
+          ? `Falta resolver «${pendiente.fragmento}»: buscalo o quitalo.`
+          : 'Falta resolver un alimento: buscalo o quitalo.'
+      )
+      return
+    }
+    registrarAlimentos(escrita, elDeLoEscrito, 'escribir')
   }
 
   function registrarAOjo(evento: FormEvent) {
@@ -202,14 +263,14 @@ export function HojaDeRegistrar({
     )
   }
 
-  const pie = (clave: string) => (
+  const pie = (clave: string, size?: 'lg') => (
     <>
       {error ? (
         <Alert>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" className="self-end" disabled={guardando !== null}>
+      <Button type="submit" size={size} className="self-end" disabled={guardando !== null}>
         {guardando === clave ? <Spinner /> : null}
         {guardando === clave ? 'Registrando…' : 'Registrar'}
       </Button>
@@ -265,7 +326,7 @@ export function HojaDeRegistrar({
                 setMostrarErrores(false)
               }}
             >
-              <TabsBar tabs={PESTANAS} />
+              <TabsBar tabs={PESTANAS} mode="scrollable" />
               <TabsContent value="siempre" className="flex flex-col gap-4">
                 <LoDeSiempre
                   momento={cuando.momento}
@@ -293,7 +354,14 @@ export function HojaDeRegistrar({
                 ) : null}
               </TabsContent>
               <TabsContent value="alimentos">
-                <form noValidate className="flex flex-col gap-4" onSubmit={registrarLista}>
+                <form
+                  noValidate
+                  className="flex flex-col gap-4"
+                  onSubmit={(evento) => {
+                    evento.preventDefault()
+                    registrarAlimentos(lista, nombreDeLaLista, 'alimentos')
+                  }}
+                >
                   <AlimentosConNombre
                     lista={lista}
                     control={alimentoNuevo.control}
@@ -307,6 +375,25 @@ export function HojaDeRegistrar({
                   />
                   {pie('alimentos')}
                 </form>
+              </TabsContent>
+              <TabsContent value="escribir">
+                <CargaPorTexto
+                  carga={escrita}
+                  ocultarNumeros={ocultarNumeros}
+                  onIrAAjustes={() => void irAAjustes()}
+                  onRegistrar={registrarLoEscrito}
+                >
+                  <TotalYNombre
+                    totales={escrita.renglones.length > 0 ? escrita.totales : null}
+                    nombre={elDeLoEscrito}
+                    errorDelNombre={
+                      mostrarErrores ? leer(unNombre, elDeLoEscrito).error : undefined
+                    }
+                    onNombre={setNombreDeLoEscrito}
+                    ocultarNumeros={ocultarNumeros}
+                  />
+                  {pie('escribir', 'lg')}
+                </CargaPorTexto>
               </TabsContent>
               <TabsContent value="a-ojo">
                 <form noValidate className="flex flex-col gap-4" onSubmit={registrarAOjo}>

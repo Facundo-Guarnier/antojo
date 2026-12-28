@@ -7,6 +7,7 @@ import Ajustes from '@/paginas/Ajustes'
 import { DialogoBorrarTodo } from '@/paginas/ajustes/DialogoBorrarTodo'
 import PaginaDeObjetivos from '@/paginas/ajustes/PaginaDeObjetivos'
 import { PantallaEnElShell } from '../_mocks/pantalla'
+import { datosDeIA } from '../ia/_ejemplos'
 
 /** Valores inventados: no son una recomendación. */
 export default { title: 'Páginas / Ajustes' }
@@ -18,7 +19,7 @@ const PANTALLAS: RouteObject[] = [
 ]
 const PREFERENCIAS = {
   ocultar_numeros: false,
-  consentimiento_version: 1,
+  consentimiento_version: 2,
   consentimiento_en: '2026-03-10T12:00:00Z',
 }
 const sinValores = {
@@ -35,7 +36,7 @@ const OBJETIVOS: Objetivo[] = [
 ]
 const CON_PREFERENCIAS: [QueryKey, unknown] = [claves.preferencias('u1'), PREFERENCIAS]
 const CON_OBJETIVOS: [QueryKey, unknown] = [claves.objetivos('u1'), OBJETIVOS]
-const TODO = [CON_PREFERENCIAS, CON_OBJETIVOS]
+const TODO = [CON_PREFERENCIAS, CON_OBJETIVOS, ...datosDeIA()]
 const CONSULTAS = [claves.preferencias('u1'), claves.objetivos('u1')]
 
 export const ConDatos: Story = () => (

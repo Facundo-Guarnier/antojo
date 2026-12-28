@@ -167,7 +167,7 @@ describe.skipIf(motivo !== null)(
       await guardarPreferencias({ ocultar_numeros: true })
       expect(await traerPreferencias()).toMatchObject({
         ocultar_numeros: true,
-        consentimiento_version: 1,
+        consentimiento_version: 2,
       })
     })
 

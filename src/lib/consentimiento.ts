@@ -13,4 +13,4 @@ export interface FuenteDeConsentimiento {
  * La versión del texto de `PantallaConsentimiento`. Se guarda con el consentimiento y sube si cambia lo que se acepta:
  * quien aceptó una anterior lo vuelve a ver. Es la misma que `antojo.consentimiento_version_vigente()`: suben juntas.
  */
-export const VERSION_DEL_CONSENTIMIENTO = 1
+export const VERSION_DEL_CONSENTIMIENTO = 2
