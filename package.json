@@ -3,7 +3,7 @@
   "screenName": "Antojo",
   "description": "Planificador de comidas con foco en bienestar",
   "private": true,
-  "version": "2026.12.27-b1",
+  "version": "2026.12.28-b3",
   "license": "MIT",
   "gitURL": "https://github.com/Facundo-Guarnier/antojo",
   "type": "module",
