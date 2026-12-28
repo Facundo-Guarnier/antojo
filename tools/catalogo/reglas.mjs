@@ -16,6 +16,30 @@ const TOPES = {
   hierro_mg: 100000,
 }
 
+const CAMPOS_DE_ETIQUETA = Object.keys(TOPES)
+
+/** Fecha y dirección de lectura, porción declarada y los ocho nutrientes: el que falta va escrito como `null`. */
+export function exigirEtiqueta({ nombre, codigo, etiqueta: e }) {
+  const errores = []
+  const cantidadValida = (c) => c?.cantidad > 0 && ['g', 'ml'].includes(c.unidad)
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(codigo ?? '')) errores.push('el código no es válido')
+  if (!URL.canParse(e?.url ?? '') || !/^https?:/.test(e.url)) errores.push('falta la dirección')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e?.leida ?? '')) errores.push('falta la fecha de lectura')
+  if (!cantidadValida(e?.porcion)) errores.push('falta la porción declarada')
+  if (!cantidadValida(e?.valores_por)) errores.push('falta a qué cantidad corresponden los valores')
+  for (const c of CAMPOS_DE_ETIQUETA) {
+    const valor = e?.valores?.[c]
+    if (valor !== null && !(typeof valor === 'number' && valor >= 0)) errores.push(`${c} = ${valor}`)
+    if (typeof valor === 'number' && e.sin_cantidad_significativa?.includes(c)) {
+      errores.push(`${c} tiene un valor y figura sin cantidad significativa`)
+    }
+  }
+  for (const c of [...Object.keys(e?.valores ?? {}), ...(e?.sin_cantidad_significativa ?? [])]) {
+    if (!CAMPOS_DE_ETIQUETA.includes(c)) errores.push(`"${c}" no es un nutriente`)
+  }
+  if (errores.length) throw new Error(`${nombre}: etiqueta incompleta: ${errores.join('; ')}`)
+}
+
 export const normalizar = (s) =>
   s
     .normalize('NFD')

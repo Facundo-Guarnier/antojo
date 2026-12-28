@@ -2,10 +2,17 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { armarCatalogo, generarSql, leerEntradas, RUTA_SQL } from './generar-sql.mjs'
+import {
+  armarCatalogo,
+  calcularPor100,
+  generarSql,
+  leerEntradas,
+  RUTA_SQL,
+} from './generar-sql.mjs'
 import {
   avisosDeValores,
   erroresDeForma,
+  exigirEtiqueta,
   exigirReglas,
   normalizar,
   revisarAtwater,
@@ -21,7 +28,7 @@ const leerSql = (ruta) => readFileSync(ruta, 'utf8').replaceAll('\r\n', '\n')
 /** El borrador; una vez promovido, la migración. */
 function rutaDelSql() {
   if (existsSync(RUTA_SQL)) return RUTA_SQL
-  const promovida = readdirSync(MIGRACIONES).find((f) => f.endsWith('_catalogo_ampliado.sql'))
+  const promovida = readdirSync(MIGRACIONES).find((f) => f.endsWith('_catalogo_corregido.sql'))
   return path.join(MIGRACIONES, promovida)
 }
 
@@ -62,12 +69,56 @@ describe('catálogo', () => {
     expect(() => exigirReglas(catalogo)).not.toThrow()
   })
 
-  it('conserva los identificadores de la migración del piloto', () => {
-    const piloto = leerSql(path.join(MIGRACIONES, '20261226172941_catalogo_piloto.sql'))
-    const ids = [...piloto.matchAll(/^ {2}\('([0-9a-f-]{36})'/gm)].map((m) => m[1])
-    expect(ids).toHaveLength(80)
-    const actuales = new Set(catalogo.flatMap((a) => [a.id, ...a.porciones.map((p) => p.id)]))
-    expect(ids.filter((id) => !actuales.has(id))).toEqual([])
+  it.each([
+    ['20261226172941_catalogo_piloto.sql', 30, ['Queso cremoso']],
+    [
+      '20261228162234_catalogo_ampliado.sql',
+      319,
+      [
+        'Agua saborizada',
+        'Arvejas en lata, escurridas',
+        'Asado de tira, cocido',
+        'Asado de tira, crudo',
+        'Bola de fraile',
+        'Café con leche',
+        'Galletitas tipo María',
+        'Gaseosa lima limón',
+        'Jugo en polvo, preparado',
+        'Masa de hojaldre, cruda',
+        'Mayonesa light',
+        'Ñoquis de papa',
+        'Paleta vacuna (roast beef), a la cacerola',
+        'Paleta vacuna (roast beef), cruda',
+        'Palitos salados',
+        'Queso cremoso',
+        'Sándwich de lomito',
+        'Sushi surtido',
+        'Tarta de espinaca',
+        'Tarta de jamón y queso',
+        'Tofu firme, crudo',
+        'Vacío, a la parrilla',
+        'Vacío, crudo',
+        'Zapallo, hervido',
+      ],
+    ],
+  ])('de %s solo quedan afuera las bajas conocidas', (archivo, total, bajas) => {
+    const filas = [
+      ...leerSql(path.join(MIGRACIONES, archivo)).matchAll(
+        /^ {2}\('([0-9a-f-]{36})', NULL, '((?:[^']|'')*)'/gm
+      ),
+    ]
+    expect(filas).toHaveLength(total)
+    const actuales = new Set(catalogo.map((a) => a.id))
+    const afuera = filas.filter(([, id]) => !actuales.has(id)).map(([, , nombre]) => nombre)
+    expect(afuera.sort((a, b) => a.localeCompare(b, 'es'))).toEqual(bajas)
+  })
+
+  it('archiva lo que no está en la lista, sin borrar, y recupera lo que vuelve', () => {
+    const sql = generarSql([{ ...alimento(), id: 'a' }])
+    expect(sql).toMatch(/set archivado_en = now\(\)\nwhere dueno is null[\s\S]*id not in \(\n {4}'a'\n/)
+    expect(sql).toContain('  archivado_en = null,')
+    expect(sql).toContain('or a.archivado_en is not null;')
+    expect(sql).not.toMatch(/\bdelete\b/i)
   })
 
   it('150 g de arroz cocido son 195 kcal', () => {
@@ -106,6 +157,69 @@ describe('catálogo', () => {
     expect(generarSql(armarCatalogo([item], { alimentos: extraidos }))).toContain(
       `'listo', ${Array(8).fill('NULL').join(', ')}, 'usda_sr'`
     )
+  })
+})
+
+describe('etiquetas', () => {
+  const VACIOS = Object.fromEntries(Object.keys(alimento().nutrientes).map((c) => [c, null]))
+  const etiqueta = (cambios = {}) => ({
+    url: 'https://ejemplo.com.ar/producto',
+    leida: '2026-12-28',
+    porcion: { cantidad: 28, unidad: 'g' },
+    valores_por: { cantidad: 28, unidad: 'g' },
+    valores: { ...VACIOS, kcal: 76, proteinas_g: 1.6, carbohidratos_g: 12, grasas_g: 2.4 },
+    ...cambios,
+  })
+  const item = (cambios) => ({ nombre: 'X', codigo: 'x-1', etiqueta: etiqueta(cambios) })
+
+  it('lleva la porción a 100 g con un decimal', () => {
+    expect(calcularPor100(etiqueta())).toEqual({
+      ...VACIOS,
+      kcal: 271.4,
+      proteinas_g: 5.7,
+      carbohidratos_g: 42.9,
+      grasas_g: 8.6,
+    })
+    const mitad = { valores_por: { cantidad: 40, unidad: 'g' }, valores: { ...VACIOS, grasas_g: 4.5 } }
+    expect(calcularPor100(etiqueta(mitad)).grasas_g).toBe(11.3)
+  })
+
+  it('lo no declarado queda en null; «sin cantidad significativa» es 0', () => {
+    const por100 = calcularPor100(etiqueta({ sin_cantidad_significativa: ['fibra_g'] }))
+    expect(por100.fibra_g).toBe(0)
+    expect(por100.sodio_mg).toBeNull()
+  })
+
+  it('usa el código propio y el origen «etiqueta»', () => {
+    const completo = {
+      ...alimento({ nombre: 'X', revision: 'sin_revisar' }),
+      ...item(),
+      base: 'etiqueta',
+    }
+    const [armado] = armarCatalogo([completo], { alimentos: [] })
+    expect(armado).toMatchObject({ origen: 'etiqueta', origen_codigo: 'x-1' })
+    expect(generarSql([armado])).toContain("NULL, NULL, NULL, NULL, 'etiqueta', 'x-1'")
+  })
+
+  it('acepta una etiqueta completa', () => {
+    expect(() => exigirEtiqueta(item())).not.toThrow()
+  })
+
+  it.each([
+    ['sin dirección', { url: undefined }],
+    ['con una dirección que no es web', { url: 'file:///x' }],
+    ['sin fecha', { leida: undefined }],
+    ['sin porción', { porcion: undefined }],
+    ['con porción en cero', { valores_por: { cantidad: 0, unidad: 'g' } }],
+    ['con un nutriente sin escribir', { valores: { kcal: 1 } }],
+    ['con un nutriente que no existe', { valores: { ...VACIOS, azucares_g: 1 } }],
+    ['con 0 y valor a la vez', { sin_cantidad_significativa: ['kcal'] }],
+  ])('rechaza una etiqueta %s', (_, cambios) => {
+    expect(() => exigirEtiqueta(item(cambios))).toThrow('etiqueta incompleta')
+  })
+
+  it('rechaza un código que no es estable', () => {
+    expect(() => exigirEtiqueta({ ...item(), codigo: 'Con Espacios' })).toThrow('código')
   })
 })
 

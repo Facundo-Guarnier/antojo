@@ -258,22 +258,6 @@
       }
     },
     {
-      "fdc_id": 170845,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 299,
-        "proteinas_g": 22.2,
-        "carbohidratos_g": 2.4,
-        "grasas_g": 22.1,
-        "fibra_g": 0,
-        "sodio_mg": 486,
-        "calcio_mg": 505,
-        "hierro_mg": 0.44
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {}
-    },
-    {
       "fdc_id": 173430,
       "base": "sr_legacy",
       "nutrientes": {
@@ -760,24 +744,6 @@
       }
     },
     {
-      "fdc_id": 2708722,
-      "base": "fndds",
-      "nutrientes": {
-        "kcal": 135,
-        "proteinas_g": 2.44,
-        "carbohidratos_g": 17.2,
-        "grasas_g": 6.33,
-        "fibra_g": 1,
-        "sodio_mg": 279,
-        "calcio_mg": 22,
-        "hierro_mg": 0.83
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "plato": 188
-      }
-    },
-    {
       "fdc_id": 2708750,
       "base": "fndds",
       "nutrientes": {
@@ -1215,22 +1181,6 @@
       }
     },
     {
-      "fdc_id": 172790,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 551,
-        "proteinas_g": 7.3,
-        "carbohidratos_g": 45.1,
-        "grasas_g": 38.1,
-        "fibra_g": 1.5,
-        "sodio_mg": 249,
-        "calcio_mg": 10,
-        "hierro_mg": 2.56
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {}
-    },
-    {
       "fdc_id": 2708342,
       "base": "fndds",
       "nutrientes": {
@@ -1355,24 +1305,6 @@
       "alcohol_g": 0,
       "porciones_usda": {
         "taza": 160
-      }
-    },
-    {
-      "fdc_id": 170013,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 68,
-        "proteinas_g": 4.47,
-        "carbohidratos_g": 11.4,
-        "grasas_g": 0.8,
-        "fibra_g": 4.9,
-        "sodio_mg": 273,
-        "calcio_mg": 23,
-        "hierro_mg": 1.18
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "taza": 175
       }
     },
     {
@@ -1638,22 +1570,20 @@
       }
     },
     {
-      "fdc_id": 171867,
+      "fdc_id": 168014,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 406,
-        "proteinas_g": 7.05,
-        "carbohidratos_g": 70.5,
-        "grasas_g": 10.6,
-        "fibra_g": 3.5,
-        "sodio_mg": 370,
-        "calcio_mg": 0,
-        "hierro_mg": 0
+        "kcal": 446,
+        "proteinas_g": 6.9,
+        "carbohidratos_g": 74.1,
+        "grasas_g": 13.8,
+        "fibra_g": 1.1,
+        "sodio_mg": 335,
+        "calcio_mg": 43,
+        "hierro_mg": 2.75
       },
       "alcohol_g": 0,
-      "porciones_usda": {
-        "cinco unidades": 28
-      }
+      "porciones_usda": {}
     },
     {
       "fdc_id": 174950,
@@ -1785,24 +1715,6 @@
       }
     },
     {
-      "fdc_id": 168856,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 541,
-        "proteinas_g": 10.9,
-        "carbohidratos_g": 46.5,
-        "grasas_g": 36.7,
-        "fibra_g": 2.8,
-        "sodio_mg": 1490,
-        "calcio_mg": 170,
-        "hierro_mg": 0.74
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "puñado": 28.35
-      }
-    },
-    {
       "fdc_id": 167949,
       "base": "sr_legacy",
       "nutrientes": {
@@ -1875,6 +1787,24 @@
       "porciones_usda": {
         "unidad": 60,
         "unidad chica": 31
+      }
+    },
+    {
+      "fdc_id": 172759,
+      "base": "sr_legacy",
+      "nutrientes": {
+        "kcal": 340,
+        "proteinas_g": 5.9,
+        "carbohidratos_g": 39,
+        "grasas_g": 18.7,
+        "fibra_g": 0.9,
+        "sodio_mg": 455,
+        "calcio_mg": 25,
+        "hierro_mg": 1.76
+      },
+      "alcohol_g": 0,
+      "porciones_usda": {
+        "unidad": 85
       }
     },
     {
@@ -2345,48 +2275,48 @@
       }
     },
     {
-      "fdc_id": 169439,
+      "fdc_id": 170826,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 390,
-        "proteinas_g": 14.4,
-        "carbohidratos_g": 0.4,
-        "grasas_g": 36.2,
-        "fibra_g": 0,
-        "sodio_mg": 49,
-        "calcio_mg": 9,
-        "hierro_mg": 1.55
-      },
-      "alcohol_g": null,
-      "porciones_usda": {}
-    },
-    {
-      "fdc_id": 168613,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 471,
-        "proteinas_g": 21.6,
+        "kcal": 235,
+        "proteinas_g": 17.5,
         "carbohidratos_g": 0,
-        "grasas_g": 42,
+        "grasas_g": 18.3,
         "fibra_g": 0,
-        "sodio_mg": 50,
+        "sodio_mg": 78,
         "calcio_mg": 12,
-        "hierro_mg": 2.31
+        "hierro_mg": 2.24
       },
       "alcohol_g": 0,
       "porciones_usda": {}
     },
     {
-      "fdc_id": 169433,
+      "fdc_id": 171222,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 165,
+        "kcal": 305,
+        "proteinas_g": 25.5,
+        "carbohidratos_g": 0,
+        "grasas_g": 22.6,
+        "fibra_g": 0,
+        "sodio_mg": 70,
+        "calcio_mg": 14,
+        "hierro_mg": 2.7
+      },
+      "alcohol_g": 0,
+      "porciones_usda": {}
+    },
+    {
+      "fdc_id": 169563,
+      "base": "sr_legacy",
+      "nutrientes": {
+        "kcal": 155,
         "proteinas_g": 21.2,
         "carbohidratos_g": 0,
-        "grasas_g": 8.29,
+        "grasas_g": 7.17,
         "fibra_g": 0,
         "sodio_mg": 54,
-        "calcio_mg": 27,
+        "calcio_mg": 25,
         "hierro_mg": 1.55
       },
       "alcohol_g": 0,
@@ -2569,33 +2499,33 @@
       "porciones_usda": {}
     },
     {
-      "fdc_id": 169491,
+      "fdc_id": 174051,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 244,
-        "proteinas_g": 19.2,
+        "kcal": 132,
+        "proteinas_g": 22.1,
         "carbohidratos_g": 0,
-        "grasas_g": 18,
+        "grasas_g": 4.19,
         "fibra_g": 0,
-        "sodio_mg": 62,
-        "calcio_mg": 17,
-        "hierro_mg": 1.67
+        "sodio_mg": 74,
+        "calcio_mg": 16,
+        "hierro_mg": 1.93
       },
       "alcohol_g": 0,
       "porciones_usda": {}
     },
     {
-      "fdc_id": 168667,
+      "fdc_id": 174050,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 302,
-        "proteinas_g": 30.1,
+        "kcal": 214,
+        "proteinas_g": 34.7,
         "carbohidratos_g": 0,
-        "grasas_g": 19.2,
+        "grasas_g": 7.36,
         "fibra_g": 0,
-        "sodio_mg": 50,
-        "calcio_mg": 17,
-        "hierro_mg": 2.53
+        "sodio_mg": 56,
+        "calcio_mg": 16,
+        "hierro_mg": 2.93
       },
       "alcohol_g": 0,
       "porciones_usda": {}
@@ -3867,24 +3797,6 @@
       }
     },
     {
-      "fdc_id": 2708731,
-      "base": "fndds",
-      "nutrientes": {
-        "kcal": 387,
-        "proteinas_g": 15.5,
-        "carbohidratos_g": 12.1,
-        "grasas_g": 30.6,
-        "fibra_g": 0.7,
-        "sodio_mg": 570,
-        "calcio_mg": 232,
-        "hierro_mg": 1.01
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "porción": 192
-      }
-    },
-    {
       "fdc_id": 2708651,
       "base": "fndds",
       "nutrientes": {
@@ -4117,7 +4029,7 @@
       }
     },
     {
-      "fdc_id": 2708959,
+      "fdc_id": 2708961,
       "base": "fndds",
       "nutrientes": {
         "kcal": 94,
@@ -4267,21 +4179,21 @@
       }
     },
     {
-      "fdc_id": 168449,
+      "fdc_id": 169297,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 20,
-        "proteinas_g": 0.72,
-        "carbohidratos_g": 4.9,
-        "grasas_g": 0.07,
-        "fibra_g": 1.1,
-        "sodio_mg": 1,
-        "calcio_mg": 15,
-        "hierro_mg": 0.57
+        "kcal": 30,
+        "proteinas_g": 1.48,
+        "carbohidratos_g": 6.46,
+        "grasas_g": 0.37,
+        "fibra_g": 2.9,
+        "sodio_mg": 5,
+        "calcio_mg": 10,
+        "hierro_mg": 0.28
       },
       "alcohol_g": 0,
       "porciones_usda": {
-        "taza pisado": 245
+        "taza pisado": 236
       }
     },
     {
@@ -5085,24 +4997,6 @@
       }
     },
     {
-      "fdc_id": 2710220,
-      "base": "fndds",
-      "nutrientes": {
-        "kcal": 238,
-        "proteinas_g": 0.37,
-        "carbohidratos_g": 9.23,
-        "grasas_g": 22.2,
-        "fibra_g": 0,
-        "sodio_mg": 827,
-        "calcio_mg": 6,
-        "hierro_mg": 0.14
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "cucharada": 15.6
-      }
-    },
-    {
       "fdc_id": 171402,
       "base": "sr_legacy",
       "nutrientes": {
@@ -5323,24 +5217,6 @@
       }
     },
     {
-      "fdc_id": 173205,
-      "base": "sr_legacy",
-      "nutrientes": {
-        "kcal": 41,
-        "proteinas_g": 0.09,
-        "carbohidratos_g": 10.4,
-        "grasas_g": 0,
-        "fibra_g": 0,
-        "sodio_mg": 10,
-        "calcio_mg": 2,
-        "hierro_mg": 0.02
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {
-        "lata de EE. UU. (355 ml)": 368
-      }
-    },
-    {
       "fdc_id": 174854,
       "base": "sr_legacy",
       "nutrientes": {
@@ -5411,22 +5287,6 @@
       "porciones_usda": {}
     },
     {
-      "fdc_id": 2710583,
-      "base": "fndds",
-      "nutrientes": {
-        "kcal": 25,
-        "proteinas_g": 0,
-        "carbohidratos_g": 6.55,
-        "grasas_g": 0.07,
-        "fibra_g": 0,
-        "sodio_mg": 12,
-        "calcio_mg": 4,
-        "hierro_mg": 0.01
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {}
-    },
-    {
       "fdc_id": 2710599,
       "base": "fndds",
       "nutrientes": {
@@ -5437,22 +5297,6 @@
         "fibra_g": 0,
         "sodio_mg": 7,
         "calcio_mg": 12,
-        "hierro_mg": 0
-      },
-      "alcohol_g": 0,
-      "porciones_usda": {}
-    },
-    {
-      "fdc_id": 2710710,
-      "base": "fndds",
-      "nutrientes": {
-        "kcal": 18,
-        "proteinas_g": 0,
-        "carbohidratos_g": 4.5,
-        "grasas_g": 0,
-        "fibra_g": 0,
-        "sodio_mg": 8,
-        "calcio_mg": 17,
         "hierro_mg": 0
       },
       "alcohol_g": 0,
@@ -5496,21 +5340,21 @@
       }
     },
     {
-      "fdc_id": 2710384,
+      "fdc_id": 2710386,
       "base": "fndds",
       "nutrientes": {
-        "kcal": 40,
-        "proteinas_g": 1.67,
-        "carbohidratos_g": 5.63,
-        "grasas_g": 1.13,
+        "kcal": 43,
+        "proteinas_g": 2.81,
+        "carbohidratos_g": 4.35,
+        "grasas_g": 1.61,
         "fibra_g": 0,
-        "sodio_mg": 26,
-        "calcio_mg": 62,
-        "hierro_mg": 0.06
+        "sodio_mg": 35,
+        "calcio_mg": 105,
+        "hierro_mg": 0.02
       },
       "alcohol_g": 0,
       "porciones_usda": {
-        "taza": 248
+        "taza": 240
       }
     },
     {
@@ -5620,21 +5464,21 @@
       }
     },
     {
-      "fdc_id": 172475,
+      "fdc_id": 173788,
       "base": "sr_legacy",
       "nutrientes": {
-        "kcal": 144,
-        "proteinas_g": 17.3,
-        "carbohidratos_g": 2.78,
-        "grasas_g": 8.72,
-        "fibra_g": 2.3,
-        "sodio_mg": 14,
-        "calcio_mg": 683,
-        "hierro_mg": 2.66
+        "kcal": 85,
+        "proteinas_g": 10.9,
+        "carbohidratos_g": 0.97,
+        "grasas_g": 4.19,
+        "fibra_g": 0.9,
+        "sodio_mg": 33,
+        "calcio_mg": 149,
+        "hierro_mg": 1.69
       },
       "alcohol_g": null,
       "porciones_usda": {
-        "media taza": 126
+        "porción": 84
       }
     },
     {

@@ -1,5 +1,6 @@
 /**
  * Extrae de la descarga oficial de FoodData Central los valores de los alimentos de `alimentos.json`.
+ * Los que salen de una etiqueta traen sus valores en el propio `alimentos.json` y acá se saltean.
  * Uso: node tools/catalogo/traer-valores.mjs <carpeta con los dos JSON descomprimidos>
  */
 import { createHash } from 'node:crypto'
@@ -78,7 +79,9 @@ export function extraerValores(seleccion, porFdcId) {
 
 function principal(carpeta) {
   const aqui = import.meta.dirname
-  const seleccion = JSON.parse(readFileSync(path.join(aqui, 'alimentos.json'), 'utf8'))
+  const seleccion = JSON.parse(readFileSync(path.join(aqui, 'alimentos.json'), 'utf8')).filter(
+    (item) => item.base in BASES
+  )
   const porFdcId = new Map()
   const fuentes = {}
   for (const [base, { archivo, clave }] of Object.entries(BASES)) {
