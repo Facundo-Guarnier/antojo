@@ -29,6 +29,7 @@ El esquema `antojo` lo crean y lo exponen las migraciones: no hay que tocarlo a 
 
 1. PR de `dev` a `main`, con el merge autorizado por el owner. Antes, `npm run test:integracion` y `npm run test:e2e` en la PC: el CI
    no los corre, porque necesitan la base local.
-2. Esperar a que «Secretos y versión» termine: sube la versión en la rama. Mergear antes deja `main` con la versión vieja.
+2. Mergear solo con «Listo para main» en verde: sale cuando la versión ya subió en la rama y los tests, CodeQL y el plan de la
+   base terminaron bien.
 3. Al mergear, GitHub aplica las migraciones y Netlify publica el sitio. Son independientes: si falla la base, el sitio nuevo sale
    igual. Mirar que los dos terminen bien.
