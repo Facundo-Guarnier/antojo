@@ -76,3 +76,6 @@ lectura de datos de GuarNote.
   owner.
 - 2026-12-28 — Etapa 2 programada y probada en local, salvo la carga por texto con IA, que espera la elección de proveedor y costo. Catálogo en
   319 alimentos, con 26 dudosos para el owner ([docs/catalogo.md](../docs/catalogo.md)).
+- 2026-12-28 — Etapa 2 completa y probada en local, con la IA simulada: cada persona carga su propia clave (OpenRouter, Gemini, Claude o
+  Grok) y elige sus modelos. Catálogo en 326 alimentos: 16 con etiqueta argentina y 15 sin revisar. El owner autorizó pasarla a `main`.
+  Falta probarla con una IA real, en un teléfono y publicada.

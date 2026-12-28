@@ -52,5 +52,5 @@ El esquema `antojo` lo crean y lo exponen las migraciones: no hay que tocarlo a 
    no los corre, porque necesitan la base local.
 2. Mergear solo con «Listo para main» en verde: sale cuando la versión ya subió en la rama y los tests, CodeQL y el plan de la
    base terminaron bien.
-3. Al mergear, GitHub aplica las migraciones y Netlify publica el sitio. Son independientes: si falla la base, el sitio nuevo sale
-   igual. Mirar que los dos terminen bien.
+3. Al mergear, GitHub aplica las migraciones y publica las edge functions que cambiaron, y Netlify publica el sitio. GitHub y Netlify
+   son independientes: si falla la base, el sitio nuevo sale igual. Mirar que los dos terminen bien.

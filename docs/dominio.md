@@ -13,7 +13,7 @@ la etapa 3 es previsto.
 - **Estimación rápida**: comida de afuera, con nombre, tamaño y calorías opcionales. Lo que no se sabe queda sin dato.
 - **Evento**: una cita, reunión o entrenamiento, con criterios propios («liviano», «sin ajo») y un «¿cómo salió?» posterior.
 - **Sensación**: valor de 1 a 5 ligado a un día o a un evento. Tres grupos: energía y cansancio, digestión y cuerpo, deseo y
-  respuesta sexual. En un evento íntimo se suma la calidad del encuentro.
+  respuesta sexual. En una cita o un evento íntimo se suma la calidad del encuentro.
 
 No es el ánimo de GuarNote: acá se anota cómo cayó la comida. Las dos apps no comparten datos.
 
@@ -147,7 +147,8 @@ integración y los E2E corren esa misma lógica contra la base local, con un pro
 - **Qué alimentos**: unos 300, elegidos con la encuesta argentina ENNyS 2 (CC BY 4.0, requiere atribución).
 - **Descartadas**: ARGENFOODS (solo uso no comercial), BEDCA y las API pagas. Open Food Facts (ODbL) queda para el código de
   barras, en una tabla aparte y con atribución. SARA 2 no declara licencia.
-- Cada alimento nace como «sin revisar» hasta que alguien lo confirma. El método de revisión está abierto.
+- En el catálogo, «revisado» quiere decir que pasó el control de una IA y de reglas fijas: ninguna persona lo miró. Los dudosos quedan
+  «sin revisar». El método está en [catalogo.md](catalogo.md).
 
 ## Privacidad
 

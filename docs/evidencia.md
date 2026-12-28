@@ -27,7 +27,7 @@ más que el estudio. Las que muestra la app están en `src/lib/sugerencias.ts`, 
 - **Evidencia:** Moderada, con efectos chicos y resultados mixtos. Agudo. Adultos jóvenes en laboratorio: en mujeres bajó con 0,10 % de alcohol en sangre y no con 0,08 %; en hombres los resultados se contradicen.
 - **Fuentes abiertas (2026-12-28):** [21439287](https://pubmed.ncbi.nlm.nih.gov/21439287/); [PMC3164266](https://pmc.ncbi.nlm.nih.gov/articles/PMC3164266/); [4660](https://pubmed.ncbi.nlm.nih.gov/4660/); [PMC3571090](https://pmc.ncbi.nlm.nih.gov/articles/PMC3571090/)
 
-### Cita
+### Cita o noche íntima: ajo
 
 > Si te preocupa el aliento, hoy podés dejar afuera el ajo: parte del olor viene de la digestión y puede durar horas, así que cepillarte quizás no alcance. Si ya comiste, manzana cruda, lechuga cruda o menta fresca enseguida después pueden atenuarlo un poco.
 
@@ -51,7 +51,7 @@ más que el estudio. Las que muestra la app están en `src/lib/sugerencias.ts`, 
 - **Evidencia:** Débil: recomendación condicional con evidencia baja. Adultos con reflujo, ambos sexos.
 - **Fuentes abiertas (2026-12-28):** [PMC8754510](https://pmc.ncbi.nlm.nih.gov/articles/PMC8754510/)
 
-### Mañana exigente: cafeína del día anterior
+### Mañana exigente o reunión: cafeína del día anterior
 
 > Si mañana necesitás estar bien, tomá el último café temprano. Con uno chico los estudios no coinciden en cuántas horas dejar, y mucha cafeína junta puede afectar el sueño incluso 12 horas después, aunque no lo notes.
 
@@ -59,7 +59,7 @@ más que el estudio. Las que muestra la app están en `src/lib/sugerencias.ts`, 
 - **Evidencia:** Moderada. Agudo. Ensayo en 23 hombres jóvenes y metaanálisis de 24 estudios que no coinciden en el margen exacto.
 - **Fuentes abiertas (2026-12-28):** [PMC11985402](https://pmc.ncbi.nlm.nih.gov/articles/PMC11985402/); [36870101](https://pubmed.ncbi.nlm.nih.gov/36870101/); [caffeine](https://www.efsa.europa.eu/en/topics/topic/caffeine)
 
-### Mañana exigente: noche anterior
+### Mañana exigente o reunión: noche anterior
 
 > Si mañana es un día importante, esta noche conviene sin alcohol. Un par de copas ya alcanza para cambiar una parte del sueño.
 

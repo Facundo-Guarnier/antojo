@@ -2,7 +2,7 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: el plan semanal, el registro, la carga por texto, los eventos, los objetivos y el cierre del día. Lo demás está planificado.
+> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funcionan en local el plan semanal, el registro, los eventos, los objetivos y el cierre del día. La carga por texto está hecha y probada con un proveedor de IA simulado, pero no anda con `npm run dev`: la base local compartida no publica las edge functions de Antojo. Lo demás está planificado.
 
 ## Qué hace hoy
 
