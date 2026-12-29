@@ -53,7 +53,8 @@ export function PantallaEnElShell({
         queries: { enabled: false, retry: false, retryOnMount: false, staleTime: Infinity },
       },
     })
-    for (const [clave, valor] of datos) nuevo.setQueryData(clave, valor)
+    // Sin desarmar el par acá adentro: `sonarjs/no-hook-setter-in-body` se cae con eso (eslint-plugin-sonarjs 4.2.3).
+    for (const par of datos) nuevo.setQueryData(par[0], par[1])
     for (const queryKey of cargando) {
       nuevo
         .getQueryCache()
