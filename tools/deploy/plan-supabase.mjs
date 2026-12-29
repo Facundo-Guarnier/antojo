@@ -410,9 +410,10 @@ export const SECRETOS_DE_SUPABASE = new Set([
 export function secretosLeidosEnCodigo(dir) {
   const nombres = new Set()
   const recorrer = (d) => {
-    for (const n of readdirSync(d)) {
+    for (const entrada of readdirSync(d, { withFileTypes: true })) {
+      const n = entrada.name
       const ruta = join(d, n)
-      if (statSync(ruta).isDirectory()) {
+      if (entrada.isDirectory()) {
         if (n !== 'node_modules') recorrer(ruta)
       } else if (/\.(ts|js|mjs|tsx)$/.test(n) && !/\.test\./.test(n)) {
         const texto = readFileSync(ruta, 'utf8')
