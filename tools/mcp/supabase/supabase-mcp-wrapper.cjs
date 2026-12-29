@@ -280,8 +280,8 @@ function textResponse(id, text, isError) {
  * ! El chequeo es POR NOMBRE a proposito: dropear OTRA policy ⊥ cubre a esta. Ese
  *   es el caso que se escapa de una revision a ojo.
  *
- * Medido sobre las migraciones ya aplicadas: 30/351 en andreu, 20/116 en estel,
- * 15/511 en dafre, 1/131 en lujan lo violarian. Patron real y frecuente, ⊥ teorico.
+ * Medido sobre las migraciones ya aplicadas de cuatro proyectos: 30/351, 20/116,
+ * 15/511 y 1/131 lo violarian. Patron real y frecuente, ⊥ teorico.
  * (Solo corre sobre BORRADORES nuevos: las aplicadas son inmutables y ⊥ se re-chequean.)
  */
 function violacionesPorNombre(sqlLimpio) {
