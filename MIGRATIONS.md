@@ -85,7 +85,7 @@ An agent has dev and nothing else. A migration is the ONE artifact that crosses 
 - a SQL script left for a human to run in prod — **an un-run script = a dev/prod divergence nobody is tracking**. Un-flagged, it is forgotten by design;
 - another route entirely (app-side backfill, ops procedure).
 
-⊥ ever the fourth path: **editing prod data by hand** (the dashboard, a script run outside the repo). `execute_sql` on the prod MCP is read-only (Postgres refuses the write), and anything done by hand leaves no trace and surfaces months later as a bug nobody can explain.
+⊥ ever the fourth path: **editing prod data by hand** (the dashboard, a script run outside the repo). `execute_sql` on the prod MCP is read-only (Postgres refuses the write) and every query asks the owner for confirmation, and anything done by hand leaves no trace and surfaces months later as a bug nobody can explain.
 
 ## Folders
 - **Draft (written, ⊥ promoted)**: `supabase/migrations-draft/`

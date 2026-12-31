@@ -92,7 +92,7 @@ El prompt de un subagente lleva el título y el `project_id` del proyecto de Gua
 
 Las reglas de entornos están en el bloque común. Acá, lo que se aplica al trabajar con la base:
 
-- `execute_sql` es para datos y lectura. El DDL va por migración.
+- `execute_sql` es para datos y lectura. El DDL va por migración. Contra producción, cada consulta pide confirmación del owner.
 - Prohibido contra la nube, para todos: `supabase db push`, `supabase link`, `supabase migration new` y `supabase functions deploy`. La migración nueva se crea con `supa migration new` o como borrador (skill `db-new-migrations`).
 - Para saber cómo **está** algo hoy, consultar la base (`list_tables`, `pg_policies`, `pg_proc`) en local o, para producción, por el MCP de solo lectura; no sumar migraciones de cabeza.
 - Migración nueva: borrador en `supabase/migrations-draft/<descripcion>.sql` sin timestamp, se prueba con `node tools/scripts/probar-borrador.mjs <descripcion>` (base descartable, `MIGRATIONS.md`; `supa db reset` no sirve, el repo no tiene stack propio) y se promueve con `tools/deploy/promover-migracion.mjs`. Detalle en `guarnold-hub/base-proyectos/docs/guides/supabase-entornos-y-migraciones.md`.

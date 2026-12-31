@@ -58,6 +58,8 @@ const texto = [
   '  valores de un enum        -> execute_sql: select enumlabel from pg_enum ...',
   '  triggers de una tabla     -> execute_sql: select * from pg_trigger where not tgisinternal',
   '',
+  'En produccion, cada execute_sql pide confirmacion del owner. list_tables y la base local, no.',
+  '',
   tipos
     ? `Sin acceso a la BD -> usa ${tipos} (tipos generados; pueden estar atrasados)`
     : 'Sin acceso a la BD, las migraciones son lo unico que hay: leelas todas en orden',
