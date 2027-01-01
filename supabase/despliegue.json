@@ -1,10 +1,17 @@
 {
-  "$comentario": "Config del despliegue a Supabase (tools/deploy/desplegar-supabase.mjs). Proyecto compartido Guarnold Main. Sin bloque `auth`: lo declara guarnold-id, dueño de `plataforma`. Sin `secretos`: Antojo no tiene edge functions.",
+  "$comentario": "Config del despliegue a Supabase (tools/deploy/desplegar-supabase.mjs). Proyecto compartido Guarnold Main. Sin bloque `auth`: lo declara guarnold-id, dueño de `plataforma`.",
   "migraciones": {
     "externas": {
       "patron": "_plataforma_",
       "dueno": "guarnold-id",
       "porque": "plataforma (cuenta central) es de guarnold-id, que la despliega. Antojo depende de ella (antojo_esquema usa plataforma.has_app_access, plataforma.exponer_esquema y la fila de la app): las copias hacen que el plan frene si Antojo se despliega antes que el dueño. Refrescar con node tools/deploy/sincronizar-externas.mjs"
+    }
+  },
+  "secretos": {
+    "$comentario": "Edge Functions → Secrets del proyecto. Los carga el owner: docs/publicacion.md. Los SUPABASE_* los inyecta Supabase.",
+    "requeridos": ["ANTOJO_CLAVE_MAESTRA_IA"],
+    "notas": {
+      "ANTOJO_CLAVE_MAESTRA_IA": "32 bytes en base64. Cifra las claves de IA de cada persona: si cambia o se pierde, todas tienen que cargarlas de nuevo."
     }
   }
 }

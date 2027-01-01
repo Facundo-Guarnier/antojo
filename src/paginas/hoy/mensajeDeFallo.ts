@@ -10,6 +10,7 @@ export function mensajeDeFallo(error: unknown): string {
       case 'sin_consentimiento':
       case 'version_desactualizada':
         return 'Hace falta volver a aceptar el consentimiento. Recargá la página.'
+      case 'plan_no_disponible':
       case 'no_existe':
         return 'Ya no está: puede haberse borrado desde otro dispositivo.'
     }

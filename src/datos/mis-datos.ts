@@ -5,7 +5,7 @@ import { useCuenta, useEscritura } from '@/datos/escritura'
 import { diaDeHoy } from '@/lib/dia'
 
 /**
- * Todo lo propio, tabla por tabla y con todas las columnas, de a páginas. Del catálogo común van solo los alimentos y las
+ * Todo lo propio, tabla por tabla y con todas las columnas (salvo las claves de IA), de a páginas. Del catálogo común van solo los alimentos y las
  * porciones que se usaron, para que el archivo se entienda sin la app.
  */
 export async function exportarMisDatos(cuenta: string) {
@@ -20,6 +20,10 @@ export async function exportarMisDatos(cuenta: string) {
     dias,
     sensaciones,
     objetivos,
+    eventos,
+    plan,
+    modelos_ia,
+    claves_ia,
   ] = await Promise.all([
     traerTodo((d, h) => base.from('preferencias').select('*').order('dueno').range(d, h)),
     traerTodo((d, h) =>
@@ -48,6 +52,17 @@ export async function exportarMisDatos(cuenta: string) {
     traerTodo((d, h) => base.from('dias').select('*').order('dia').range(d, h)),
     traerTodo((d, h) => base.from('sensaciones').select('*').order('id').range(d, h)),
     traerTodo((d, h) => base.from('objetivos').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('eventos').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('plan').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('modelos_ia').select('*').order('id').range(d, h)),
+    // De qué proveedores hay clave. Ni la clave cifrada ni en qué termina: el archivo no va cifrado.
+    traerTodo((d, h) =>
+      base
+        .from('claves_ia')
+        .select('proveedor, created_at, updated_at')
+        .order('proveedor')
+        .range(d, h)
+    ),
   ])
   return {
     app: 'antojo' as const,
@@ -63,6 +78,10 @@ export async function exportarMisDatos(cuenta: string) {
     dias,
     sensaciones,
     objetivos,
+    eventos,
+    plan,
+    modelos_ia,
+    claves_ia,
   }
 }
 export type Exportacion = Awaited<ReturnType<typeof exportarMisDatos>>

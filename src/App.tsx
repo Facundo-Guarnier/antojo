@@ -11,6 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { consentimientoEnLaBase } from '@/datos/consentimiento'
 import { VARIABLES_FALTANTES } from '@/lib/configuracion'
 import { clienteDeConsultas } from '@/lib/consultas'
+import { ProveedorDeTextoEscrito } from '@/paginas/hoy/escribir/ProveedorDeTextoEscrito'
 
 /** Una pantalla que se descarga recién al entrar. */
 const alEntrar = (cargar: () => Promise<{ default: ComponentType }>) => async () => ({
@@ -27,7 +28,9 @@ const RUTAS: RouteObject[] = [
       {
         element: (
           <Puertas consentimiento={consentimientoEnLaBase}>
-            <Outlet />
+            <ProveedorDeTextoEscrito>
+              <Outlet />
+            </ProveedorDeTextoEscrito>
           </Puertas>
         ),
         children: [
@@ -38,6 +41,19 @@ const RUTAS: RouteObject[] = [
             }),
             children: conLimites([
               { path: '/', lazy: alEntrar(() => import('@/paginas/Hoy')) },
+              { path: '/semana', lazy: alEntrar(() => import('@/paginas/Semana')) },
+              {
+                path: '/eventos/nuevo',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaEditarEvento')),
+              },
+              {
+                path: '/eventos/:id',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaDeEvento')),
+              },
+              {
+                path: '/eventos/:id/editar',
+                lazy: alEntrar(() => import('@/paginas/eventos/PaginaEditarEvento')),
+              },
               { path: '/comidas', lazy: alEntrar(() => import('@/paginas/Comidas')) },
               {
                 path: '/comidas/nueva',
@@ -63,6 +79,10 @@ const RUTAS: RouteObject[] = [
               {
                 path: '/ajustes/objetivos',
                 lazy: alEntrar(() => import('@/paginas/ajustes/PaginaDeObjetivos')),
+              },
+              {
+                path: '/ajustes/ia',
+                lazy: alEntrar(() => import('@/paginas/ajustes/ia/PaginaDeIA')),
               },
               { path: '*', lazy: alEntrar(() => import('@/paginas/NoExiste')) },
             ]),

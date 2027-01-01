@@ -39,24 +39,29 @@ export const COLUMNAS_DEL_ALIMENTO =
 export const esPropio = (alimento: Pick<Alimento, 'dueno'>) => alimento.dueno !== null
 
 async function leerAlimentos(archivados: boolean): Promise<Alimento[]> {
-  const filas = await traerTodo((desde, hasta) =>
-    base
+  const filas = await traerTodo((desde, hasta) => {
+    const todos = base
       .from('alimentos')
       .select(
         `${COLUMNAS_DEL_ALIMENTO}, porciones(id, nombre, gramos, orden, predeterminada)` as const
       )
-      .filter('archivado_en', archivados ? 'not.is' : 'is', null)
+    // Una baja del catálogo común no la archivó la persona, ni la puede recuperar.
+    const estos = archivados
+      ? todos.not('archivado_en', 'is', null).not('dueno', 'is', null)
+      : todos.is('archivado_en', null)
+    return estos
       .order('nombre')
       .order('id')
       .order('orden', { referencedTable: 'porciones' })
       .order('id', { referencedTable: 'porciones' })
       .range(desde, hasta)
-  )
+  })
   return filas as Alimento[]
 }
 
 /** Catálogo y propios, sin los archivados, con sus porciones. */
 export const traerAlimentos = () => leerAlimentos(false)
+/** Solo los propios. */
 export const traerAlimentosArchivados = () => leerAlimentos(true)
 
 /** Sin acentos ni mayúsculas. La ñ también se busca como n. */
@@ -191,7 +196,8 @@ export async function borrarAlimento(id: string): Promise<void> {
   await exigirAlguna(base.from('alimentos').delete().eq('id', id).select('id'))
 }
 
-const invalida = (c: string) => [claves.alimentos(c), claves.comidas(c)]
+/** El plan calcula con los valores de cada alimento. */
+const invalida = (c: string) => [claves.alimentos(c), claves.comidas(c), claves.plan(c)]
 
 export const useGuardarAlimento = () => useEscritura(guardarAlimento, { invalida })
 export const useArchivarAlimento = () => useEscritura(archivarAlimento, { invalida })

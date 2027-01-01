@@ -63,15 +63,19 @@ lectura de datos de GuarNote.
 
 ## 5. Abierto
 
-- **Cómo se revisa el catálogo**: a mano, con IA o combinado.
 - **Copia diaria de la base**: tarea del hub para todo el proyecto Supabase. Falta medir cuánto pesa, porque el plan gratis
   incluye 5 GB de salida por mes. Tiene que estar resuelta antes de cargar datos reales.
-
-- **Datos de quien pierde el acceso**: quedan guardados y no los puede exportar ni borrar desde la app. Decidir si se le permite o si
-  se borran después de un plazo.
 
 ## Bitácora de estado
 
 - 2026-12-26 — Vigente. Alcance aprobado por el owner; repo creado sin funciones.
 - 2026-12-27 — Etapa 1 programada y probada en local (unitarias, integración y navegador), con un catálogo piloto de 30 alimentos. No
   está lista: faltan publicarla ([docs/publicacion.md](../docs/publicacion.md)), completar el catálogo y los 7 días de uso del owner.
+- 2026-12-28 — Decisiones del owner: la etapa 2 se programa sin esperar los 7 días de uso de la etapa 1; el catálogo lo propone una IA, lo
+  controla otra más reglas fijas, y el owner ve solo los dudosos; los datos de quien pierde el acceso quedan guardados y se los pide al
+  owner.
+- 2026-12-28 — Etapa 2 programada y probada en local, salvo la carga por texto con IA, que espera la elección de proveedor y costo. Catálogo en
+  319 alimentos, con 26 dudosos para el owner ([docs/catalogo.md](../docs/catalogo.md)).
+- 2026-12-28 — Etapa 2 completa y probada en local, con la IA simulada: cada persona carga su propia clave (OpenRouter, Gemini, Claude o
+  Grok) y elige sus modelos. Catálogo en 326 alimentos: 16 con etiqueta argentina y 15 sin revisar. El owner autorizó pasarla a `main`.
+  Falta probarla con una IA real, en un teléfono y publicada.

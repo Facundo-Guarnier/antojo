@@ -17,7 +17,7 @@ globalThis.ResizeObserver ??= class {
 
 export const CON_NUMEROS: [QueryKey, unknown] = [
   claves.preferencias('u1'),
-  { ocultar_numeros: false, consentimiento_version: 1, consentimiento_en: '2026-03-10T12:00:00Z' },
+  { ocultar_numeros: false, consentimiento_version: 2, consentimiento_en: '2026-03-10T12:00:00Z' },
 ]
 
 /** La pantalla con el router de la app, la caché cargada y un enlace para salir de ella. */

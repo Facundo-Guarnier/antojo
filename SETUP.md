@@ -49,8 +49,8 @@ publicado. `dev` es donde se trabaja. 🔗 convención completa en `METODOLOGIA.
 
 `Settings → Branches → Add rule`
 
-- ✅ **Require status checks to pass** → marcar el check de **Netlify** y el de **tests**.
-  Un deploy roto **bloquea el merge** en vez de avisar después. Vale más que cualquier notificación.
+- ✅ **Require status checks to pass** (rama al día) → un solo check: **«Listo para main»**, que publica
+  `update-metadata.yml` cuando todo lo del PR terminó en verde. No se exigen los jobs sueltos: uno salteado cuenta como aprobado.
 - ✅ Require a pull request before merging.
 
 ### Y `dev`: solo lo irreversible

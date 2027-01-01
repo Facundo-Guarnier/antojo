@@ -1,5 +1,5 @@
 /**
- * Genera `supabase/migrations-draft/catalogo_piloto.sql` desde `alimentos.json` y `valores.json`.
+ * Genera `supabase/migrations-draft/catalogo_corregido.sql` desde `alimentos.json` y `valores.json`.
  * Uso: node tools/catalogo/generar-sql.mjs
  */
 import { createHash } from 'node:crypto'
@@ -7,12 +7,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { avisosDeValores, exigirEtiqueta, exigirReglas, revisarAtwater } from './reglas.mjs'
 import { NUTRIENTES } from './traer-valores.mjs'
 
 const ESPACIO_UUID = 'antojo:catalogo'
-const ORIGENES = { sr_legacy: 'usda_sr', fndds: 'usda_fndds' }
+const ORIGENES = { sr_legacy: 'usda_sr', fndds: 'usda_fndds', etiqueta: 'etiqueta' }
 const COLUMNAS_N = Object.keys(NUTRIENTES)
-export const DESVIO_ATWATER_MAXIMO = 0.15
 
 export function calcularId(...partes) {
   const bytes = createHash('sha1')
@@ -25,13 +25,42 @@ export function calcularId(...partes) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
+/**
+ * Lleva lo declarado a 100 g, con un decimal. En las bebidas, 1 ml cuenta como 1 g.
+ * `null` es que la etiqueta no lo dice; lo que declara como «no aporta cantidades significativas» es 0.
+ */
+export function calcularPor100({ valores, valores_por, sin_cantidad_significativa = [] }) {
+  return Object.fromEntries(
+    COLUMNAS_N.map((columna) => {
+      const declarado = sin_cantidad_significativa.includes(columna) ? 0 : valores[columna]
+      // El redondeo previo saca el ruido binario: 11,25 no puede quedar en 11,2499999.
+      const decimos = Number(((declarado * 1000) / valores_por.cantidad).toFixed(6))
+      return [columna, declarado === null ? null : Math.round(decimos) / 10]
+    })
+  )
+}
+
+function leerValor(item, porClave) {
+  if (item.base === 'etiqueta') {
+    exigirEtiqueta(item)
+    return {
+      codigo: item.codigo,
+      nutrientes: calcularPor100(item.etiqueta),
+      alcohol_g: null,
+      porciones_usda: {},
+    }
+  }
+  const valor = porClave.get(`${item.base}:${item.fdc_id}`)
+  if (!valor) throw new Error(`${item.fdc_id}: sin valores; correr traer-valores.mjs`)
+  return { ...valor, codigo: String(item.fdc_id) }
+}
+
 export function armarCatalogo(seleccion, valores) {
   const porClave = new Map(valores.alimentos.map((v) => [`${v.base}:${v.fdc_id}`, v]))
   return seleccion.map((item) => {
-    const valor = porClave.get(`${item.base}:${item.fdc_id}`)
-    if (!valor) throw new Error(`${item.fdc_id}: sin valores; correr traer-valores.mjs`)
+    const valor = leerValor(item, porClave)
     const origen = ORIGENES[item.base]
-    const codigo = String(item.fdc_id)
+    const { codigo } = valor
     const porciones = item.porciones.map((p, orden) => {
       const gramos = p.usda ? valor.porciones_usda[p.nombre] : p.gramos
       if (!(gramos > 0)) throw new Error(`${item.nombre}: la porción "${p.nombre}" no tiene gramos`)
@@ -44,9 +73,6 @@ export function armarCatalogo(seleccion, valores) {
         deUsda: Boolean(p.usda),
       }
     })
-    if (porciones.filter((p) => p.predeterminada).length !== 1) {
-      throw new Error(`${item.nombre}: tiene que haber una sola porción predeterminada`)
-    }
     return {
       id: calcularId(origen, codigo, item.nombre),
       nombre: item.nombre,
@@ -56,22 +82,11 @@ export function armarCatalogo(seleccion, valores) {
       alcohol_g: valor.alcohol_g,
       origen,
       origen_codigo: codigo,
+      revision: item.revision,
+      duda: item.duda,
+      excepcion_atwater: item.excepcion_atwater,
       porciones,
     }
-  })
-}
-
-/** Alimentos cuya energía declarada se aparta de 4/4/9 (y 7 del alcohol). */
-export function revisarAtwater(catalogo) {
-  return catalogo.flatMap(({ nombre, nutrientes: n, alcohol_g }) => {
-    if ([n.kcal, n.proteinas_g, n.carbohidratos_g, n.grasas_g].includes(null)) return []
-    const calculadas =
-      4 * n.proteinas_g + 4 * n.carbohidratos_g + 9 * n.grasas_g + 7 * (alcohol_g ?? 0)
-    if (n.kcal === 0 && calculadas === 0) return []
-    const desvio = Math.abs(calculadas - n.kcal) / (n.kcal || calculadas)
-    return desvio > DESVIO_ATWATER_MAXIMO
-      ? [{ nombre, kcal: n.kcal, calculadas: Number(calculadas.toFixed(2)), desvio }]
-      : []
   })
 }
 
@@ -103,7 +118,7 @@ export function generarSql(catalogo) {
         ...COLUMNAS_N.map((c) => numero(a.nutrientes[c])),
         texto(a.origen),
         texto(a.origen_codigo),
-        texto('sin_revisar'),
+        texto(a.revision),
       ].join(', ')})`,
   )
   const porciones = catalogo.flatMap((a) => a.porciones.map((p) => ({ ...p, alimento: a })))
@@ -121,9 +136,16 @@ export function generarSql(catalogo) {
   const actualizables = ['sinonimos', 'estado', ...COLUMNAS_N]
   const tupla = (prefijo, cols) => `(${cols.map((c) => `${prefijo}.${c}`).join(', ')})`
 
-  return `-- Catálogo piloto de Antojo. Generado por tools/catalogo/generar-sql.mjs: no editar a mano.
--- Valores por 100 g de USDA FoodData Central (CC0). Ver docs/catalogo.md.
+  const sinRevisar = catalogo.filter((a) => a.revision === 'sin_revisar').length
+  const deEtiqueta = catalogo.filter((a) => a.origen === 'etiqueta').length
+
+  return `-- Catálogo de Antojo: ${catalogo.length} alimentos (${sinRevisar} sin revisar) y ${porciones.length} porciones. Reemplaza al piloto y al ampliado.
+-- Generado por tools/catalogo/generar-sql.mjs: no editar a mano.
+-- Valores por 100 g: ${catalogo.length - deEtiqueta} de USDA FoodData Central (CC0) y ${deEtiqueta} de etiquetas publicadas por la marca. NULL es sin dato.
+-- Las fuentes están en tools/catalogo/alimentos.json. Ver docs/catalogo.md.
 -- Requiere el esquema antojo. Se puede correr más de una vez.
+-- La revisión del catálogo se aplica si cambian los nutrientes o si la fila estaba sin revisar.
+-- Lo que ya no está en la lista se archiva, no se borra: puede estar en una comida o en un registro.
 
 insert into antojo.alimentos as a
   (${columnas.join(', ')})
@@ -131,15 +153,27 @@ values
 ${filasAlimentos.join(',\n')}
 on conflict (origen, origen_codigo, nombre) where dueno is null
 do update set
+  archivado_en = null,
 ${actualizables.map((c) => `  ${c} = excluded.${c},`).join('\n')}
   revision = case
-    when ${tupla('a', COLUMNAS_N)}
-      is distinct from ${tupla('excluded', COLUMNAS_N)}
-    then 'sin_revisar'
+    when a.revision = 'sin_revisar'
+      or ${tupla('a', COLUMNAS_N)}
+        is distinct from ${tupla('excluded', COLUMNAS_N)}
+    then excluded.revision
     else a.revision
   end
 where ${tupla('a', actualizables)}
-  is distinct from ${tupla('excluded', actualizables)};
+  is distinct from ${tupla('excluded', actualizables)}
+  or (a.revision = 'sin_revisar' and excluded.revision = 'revisado')
+  or a.archivado_en is not null;
+
+update antojo.alimentos
+set archivado_en = now()
+where dueno is null
+  and archivado_en is null
+  and id not in (
+${catalogo.map((a) => `    ${texto(a.id)}`).join(',\n')}
+  );
 
 update antojo.porciones
 set predeterminada = false
@@ -166,7 +200,7 @@ where (p.gramos, p.orden, p.predeterminada)
 
 export const RUTA_SQL = path.join(
   import.meta.dirname,
-  '../../supabase/migrations-draft/catalogo_piloto.sql',
+  '../../supabase/migrations-draft/catalogo_corregido.sql',
 )
 
 export function leerEntradas() {
@@ -178,16 +212,23 @@ export function leerEntradas() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { seleccion, valores } = leerEntradas()
   const catalogo = armarCatalogo(seleccion, valores)
+  exigirReglas(catalogo)
   writeFileSync(RUTA_SQL, generarSql(catalogo))
   const porciones = catalogo.flatMap((a) => a.porciones)
   console.log(
     `${catalogo.length} alimentos, ${porciones.length} porciones (${porciones.filter((p) => p.deUsda).length} de USDA)`,
   )
+  console.log(`De etiqueta: ${catalogo.filter((a) => a.origen === 'etiqueta').length}`)
+  const sinRevisar = catalogo.filter((a) => a.revision === 'sin_revisar')
+  console.log(`Revisados: ${catalogo.length - sinRevisar.length}. Sin revisar: ${sinRevisar.length}`)
   const nulos = catalogo.flatMap((a) =>
     COLUMNAS_N.filter((c) => a.nutrientes[c] === null).map((c) => `${a.nombre}: ${c}`),
   )
   console.log(`Nutrientes sin dato (NULL): ${nulos.length}`, nulos)
-  console.log('Fuera de Atwater:', revisarAtwater(catalogo))
+  console.log(
+    `Fuera de Atwater: ${revisarAtwater(catalogo).length} (${catalogo.filter((a) => a.excepcion_atwater).length} con excepción)`,
+  )
+  console.log('Reglas que no pasan los sin revisar:', avisosDeValores(catalogo))
   const arroz = catalogo.find((a) => a.nombre === 'Arroz blanco, cocido')
   console.log(`Arroz cocido, 150 g: ${arroz.nutrientes.kcal * 1.5} kcal`)
 }

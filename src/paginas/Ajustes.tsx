@@ -5,6 +5,7 @@ import { PaginaAntojo } from '@/components/shell/PaginaAntojo'
 import { SeccionAcercaDe } from '@/paginas/ajustes/SeccionAcercaDe'
 import { SeccionCuenta } from '@/paginas/ajustes/SeccionCuenta'
 import { SeccionDatos } from '@/paginas/ajustes/SeccionDatos'
+import { SeccionIA } from '@/paginas/ajustes/SeccionIA'
 import { SeccionNumeros } from '@/paginas/ajustes/SeccionNumeros'
 import { SeccionObjetivos } from '@/paginas/ajustes/SeccionObjetivos'
 import { SeccionPrivacidad } from '@/paginas/ajustes/SeccionPrivacidad'
@@ -15,6 +16,7 @@ export default function Ajustes() {
       <div className="flex flex-col gap-4">
         <SeccionObjetivos />
         <SeccionNumeros />
+        <SeccionIA />
         <CardSeccion
           titulo="Apariencia"
           icono={<Palette aria-hidden="true" />}

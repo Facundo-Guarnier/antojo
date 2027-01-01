@@ -19,7 +19,10 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 ## §I INTERFACES
 - Sesión: Guarnold ID (`id.guarnold.com.ar`), acceso `plataforma.has_app_access('antojo')`.
 - BD: esquema `antojo` en Guarnold Main. Tablas, permisos & RPC: `docs/dominio.md`.
-- Escritura de lo comido: RPC `registrar_comida` | `guardar_comida`. Borrado total: `borrar_mis_datos`.
+- Escritura de lo comido: alta → RPC `registrar_comida`; cambiar ítems, calorías | nombre de una estimación → `reemplazar_registro`; nombre, momento, hora | tamaño → update de `registros`; borrar uno → delete.
+- Comidas habituales: RPC `guardar_comida`. Borrado total: `borrar_mis_datos`.
+- IA: tablas `claves_ia` & `modelos_ia`, RPC `elegir_modelo_ia`. Edge functions `guardar-clave-ia` | `probar-modelo-ia` | `interpretar-comida`. Campos, límites & errores: `docs/dominio.md`.
+- Secreto de las functions: `ANTOJO_CLAVE_MAESTRA_IA` (`docs/publicacion.md`). Orígenes permitidos: en el código, `supabase/functions/_shared/entorno.ts`.
 - Sin lectura de datos de GuarNote.
 
 ## §V INVARIANTS
@@ -27,7 +30,7 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - V2: cuenta con 2FA activo → sesión `aal2` obligatoria. Cuenta sin 2FA entra con contraseña.
 - V3: nutriente desconocido = NULL. ⊥ 0. Total con algún NULL → marcado parcial.
 - V4: registro de lo comido guarda copia de sus nutrientes. Cambiar alimento|receta ⊥ altera registros previos.
-- V5: día lógico corta 04:00 hora local, en una sola función.
+- V5: día lógico corta 04:00 hora local; una función por lado (`antojo.dia_logico()` en la base, `diaLogico()` en `src/lib/dia.ts`) & mismo resultado.
 - V6: promedios & comparaciones: solo días marcados completos.
 - V7: nutrientes salen de la tabla & código. IA solo interpreta texto → propuesta que el usuario confirma.
 - V8: sugerencia ∈ `docs/evidencia.md`. ⊥ causalidad en textos.
@@ -35,3 +38,13 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - V10: borrar = borrado físico.
 - V11: crear|modificar dato personal → consentimiento vigente (`consintio()`), salvo `preferencias`. Borrar ⊥ lo exige.
 - V12: `registros.id` lo genera el cliente. Reintento ⊥ duplica & ⊥ pisa.
+- V13: «comida» se deduce de `registros.plan_id` (único). `plan` solo guarda `salteada`. Día pasado sin respuesta = sin registrar, ⊥ salteada.
+- V14: evento fuera de su pantalla → marca neutra. ⊥ tipo, nombre ni criterios en Hoy, Semana, URL ni título.
+- V15: catálogo: SQL generado desde `tools/catalogo/`, ⊥ a mano. Dudoso → `sin_revisar`. Baja → archivada, ⊥ borrada & ⊥ visible en «Archivados».
+- V16: clave de IA: cifrada en el server (AES-GCM, atada a dueño & proveedor). ⊥ vuelve al cliente, logs, export ni caché de react-query. Pantalla: solo últimos 4.
+- V17: al proveedor de IA van solo el texto escrito & el catálogo común. ⊥ alimentos propios, registros ni cuenta. Sin acceso|2FA|consentimiento → ⊥ sale nada.
+- V18: respuesta de la IA → índice válido del catálogo | null. ⊥ texto del modelo ni nutrientes. Registrar solo tras confirmar.
+- V19: edge functions con JWT del usuario, ⊥ `service_role`. Identidad desde Auth, ⊥ desde el body.
+- V20: `VERSION_DEL_CONSENTIMIENTO` = `consentimiento_version_vigente()`: suben juntas.
+- V21: pedido de interpretar lleva `modelo_id` del modelo en pantalla. ⊥ otro proveedor en silencio.
+- V22: lo que la IA mandó & no entra|llegó cortado → aviso | error. ⊥ pérdida callada de ítems.

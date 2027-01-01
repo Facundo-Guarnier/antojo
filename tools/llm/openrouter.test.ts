@@ -125,6 +125,19 @@ describe('OpenRouterAdapter — normalización', () => {
     expect(toolCalls[0].arguments).toEqual({})
   })
 
+  it('al log ⊥ va el nombre de la tool: lo escribe el modelo, con lo que leyó', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    responderCon({
+      choices: [
+        { message: { tool_calls: [{ function: { name: 'texto privado', arguments: '{roto' } }] } },
+      ],
+    })
+    await new OpenRouterAdapter('k').complete(PEDIDO)
+    expect(log).toHaveBeenCalledOnce()
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/texto privado|roto/)
+    log.mockRestore()
+  })
+
   it('manda las tools en la forma que espera el proveedor, ⊥ en la nuestra', async () => {
     const fetchMock = responderCon({
       choices: [{ message: { content: 'x' }, finish_reason: 'stop' }],
@@ -180,6 +193,89 @@ describe('OpenRouterAdapter — normalización', () => {
   })
 })
 
+describe('OpenRouterAdapter — imágenes y estado', () => {
+  const OK = { choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] }
+  const PNG = { mimeType: 'image/png', data: 'QUJD' }
+
+  it('un mensaje con imágenes viaja como array, con data URL', async () => {
+    const fetchMock = responderCon(OK)
+    await new OpenRouterAdapter('k').complete({
+      model: 'un/modelo',
+      messages: [
+        { role: 'user', content: '¿qué es?', imagenes: [PNG] },
+        { role: 'user', content: '', imagenes: [PNG] },
+      ],
+    })
+
+    const imagen = { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } }
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: '¿qué es?' }, imagen] },
+      { role: 'user', content: [imagen] },
+    ])
+  })
+
+  it('sin imágenes el body es el de siempre, y el estado ajeno se ignora', async () => {
+    const fetchMock = responderCon(OK)
+    await new OpenRouterAdapter('k').complete({
+      model: 'un/modelo',
+      messages: [
+        { role: 'user', content: 'hola', imagenes: [] },
+        { role: 'assistant', content: 'ey', estado: { proveedor: 'claude', datos: [{}] } },
+      ],
+    })
+
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      '{"model":"un/modelo","messages":[{"role":"user","content":"hola"},{"role":"assistant","content":"ey"}],"stream":false}'
+    )
+  })
+})
+
+describe('OpenRouterAdapter — sinRecopilacion', () => {
+  const SIN_PROVEEDORES = {
+    error: {
+      message: 'No endpoints available matching your guardrail restrictions and data policy.',
+      code: 404,
+    },
+  }
+  const fallar = (sinRecopilacion: boolean) =>
+    new OpenRouterAdapter('k').complete({ ...PEDIDO, sinRecopilacion }).catch((e) => e)
+
+  it('pide proveedores que no recopilen, y sin pedirlo el body ⊥ cambia', async () => {
+    const fetchMock = responderCon({ choices: [{ message: { content: 'x' } }] })
+    await new OpenRouterAdapter('k').complete({ ...PEDIDO, sinRecopilacion: true })
+    await new OpenRouterAdapter('k').complete(PEDIDO)
+    const [con, sin] = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))
+    expect(con.provider).toEqual({ data_collection: 'deny' })
+    expect(sin).not.toHaveProperty('provider')
+  })
+
+  it('si ninguno cumple → no_private_provider, ⊥ «modelo inexistente»', async () => {
+    responderCon(SIN_PROVEEDORES, { status: 404 })
+    const error = await fallar(true)
+    expect(error).toMatchObject({ kind: 'no_private_provider', retryable: false })
+    expect(httpDeLLMError(error).error).toContain('no guarda los datos')
+  })
+
+  it.each([
+    [
+      'un modelo que ⊥ existe',
+      { error: { message: 'No endpoints found for x/y' } },
+      true,
+      'model_not_found',
+    ],
+    [
+      'uno sin herramientas',
+      { error: { message: 'No endpoints found that support tool use' } },
+      true,
+      'unsupported',
+    ],
+    ['un pedido que ⊥ lo exige', SIN_PROVEEDORES, false, 'model_not_found'],
+  ])('%s sigue como antes', async (_caso, cuerpo, sinRecopilacion, kind) => {
+    responderCon(cuerpo, { status: 404 })
+    expect((await fallar(sinRecopilacion)).kind).toBe(kind)
+  })
+})
+
 describe('OpenRouterAdapter — errores normalizados', () => {
   it.each([
     [429, 'rate_limit', true],
@@ -187,6 +283,7 @@ describe('OpenRouterAdapter — errores normalizados', () => {
     [401, 'auth', false],
     [403, 'auth', false],
     [400, 'bad_request', false],
+    [404, 'model_not_found', false],
     [500, 'provider_error', true],
     [503, 'provider_error', true],
   ])('HTTP %i → kind %s (retryable: %s)', async (status, kind, retryable) => {
@@ -197,6 +294,121 @@ describe('OpenRouterAdapter — errores normalizados', () => {
     expect(error.kind).toBe(kind)
     expect(error.status).toBe(status)
     expect(error.retryable).toBe(retryable)
+  })
+
+  // La clave está bien; lo que se bloqueó es el pedido
+  it.each([
+    ['reasons', { reasons: ['sexual'], provider_name: 'x' }],
+    ['flagged_input', { flagged_input: 'algo…' }],
+  ])('403 por moderación (%s) → content_filter vacío, sin lanzar', async (_campo, metadata) => {
+    responderCon(
+      { error: { code: 403, message: 'Your input was flagged', metadata } },
+      { status: 403 }
+    )
+    expect(await new OpenRouterAdapter('k').complete(PEDIDO)).toEqual({
+      content: '',
+      toolCalls: [],
+      model: 'un/modelo',
+      finishReason: 'content_filter',
+    })
+  })
+
+  // El 200 sale cuando el proveedor de atrás acepta: lo que falle después viene en el cuerpo
+  describe('200 con un error adentro', () => {
+    const conError = (code: unknown, error_type: string) => ({
+      error: { code, message: 'x', metadata: { error_type } },
+    })
+
+    it.each([
+      [429, 'rate_limit_exceeded', 'rate_limit'],
+      [402, 'payment_required', 'no_credits'],
+      [401, 'authentication', 'auth'],
+      [400, 'context_length_exceeded', 'bad_request'],
+      [502, 'provider_unavailable', 'provider_error'],
+      [undefined, 'unmapped', 'provider_error'],
+    ])('%s %s → %s, venga suelto o en la opción', async (code, tipo, kind) => {
+      const cuerpo = conError(code, tipo)
+      const cortada = {
+        choices: [{ message: { content: 'a med' }, finish_reason: 'error', ...cuerpo }],
+      }
+      for (const respuesta of [cuerpo, { ...cuerpo, choices: [] }, cortada]) {
+        responderCon(respuesta)
+        const error = await new OpenRouterAdapter('k').complete(PEDIDO).catch((e) => e)
+        expect(error).toBeInstanceOf(LLMError)
+        expect(error.kind).toBe(kind)
+      }
+    })
+
+    it.each(['content_policy_violation', 'refusal'])('%s → content_filter', async (tipo) => {
+      for (const status of [200, 403]) {
+        responderCon(conError(403, tipo), { status })
+        const { finishReason, content } = await new OpenRouterAdapter('k').complete(PEDIDO)
+        expect([finishReason, content]).toEqual(['content_filter', ''])
+      }
+    })
+
+    it('`error: null` ⊥ es un error', async () => {
+      responderCon({ error: null, choices: [{ message: { content: 'x' }, error: null }] })
+      expect((await new OpenRouterAdapter('k').complete(PEDIDO)).content).toBe('x')
+    })
+
+    it('la clave ⊥ llega al mensaje', async () => {
+      responderCon({ error: { code: 502, message: 'falló clave-inventada' } })
+      const error = await new OpenRouterAdapter('clave-inventada').complete(PEDIDO).catch((e) => e)
+      expect(error.kind).toBe('provider_error')
+      expect(error.message).not.toContain('clave-inventada')
+    })
+  })
+
+  it.each([
+    ['in_flight_budget_exhausted', 'openrouter_in_flight_budget', 'rate_limit', true],
+    ['weight_exceeds_budget', 'openrouter_credits', 'no_credits', false],
+  ])('402 %s → %s: %s', async (reason, limit_source, kind, retryable) => {
+    responderCon(
+      { error: { code: 402, message: 'x', metadata: { reason, limit_source } } },
+      { status: 402 }
+    )
+    const error = await new OpenRouterAdapter('k').complete(PEDIDO).catch((e) => e)
+    expect(error).toMatchObject({ kind, retryable, status: 402 })
+  })
+
+  it('403 sin nada marcado (permisos, tope de la clave) sigue siendo auth', async () => {
+    responderCon(
+      { error: { code: 403, message: 'Key limit exceeded', metadata: { provider_name: 'x' } } },
+      { status: 403 }
+    )
+    const error = await new OpenRouterAdapter('k').complete(PEDIDO).catch((e) => e)
+    expect(error.kind).toBe('auth')
+  })
+
+  it('400 por un id que ⊥ existe → model_not_found', async () => {
+    responderCon({ error: { message: 'x/y is not a valid model ID', code: 400 } }, { status: 400 })
+    const error = await new OpenRouterAdapter('k').complete(PEDIDO).catch((e) => e)
+    expect(error.kind).toBe('model_not_found')
+  })
+
+  it('404 porque el modelo ⊥ acepta herramientas → unsupported: el id está bien', async () => {
+    responderCon(
+      { error: { message: 'No endpoints found that support tool use. To learn more…', code: 404 } },
+      { status: 404 }
+    )
+    const error = await new OpenRouterAdapter('k').complete(PEDIDO).catch((e) => e)
+    expect(error).toMatchObject({ kind: 'unsupported', retryable: false })
+    expect(httpDeLLMError(error).error).not.toMatch(/\bID\b/)
+  })
+
+  it('la clave ⊥ llega al mensaje, ni por un fallo de red ni por el cuerpo', async () => {
+    const clave = 'clave-inventada'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new TypeError(`Invalid header value: "Bearer ${clave}"`))
+    )
+    const deRed = await new OpenRouterAdapter(clave).complete(PEDIDO).catch((e) => e)
+    expect(deRed.message).toBe('Invalid header value: "Bearer ***"')
+
+    responderCon(`${clave} rechazada`, { status: 500 })
+    const deCuerpo = await new OpenRouterAdapter(clave).complete(PEDIDO).catch((e) => e)
+    expect(deCuerpo.message).toBe('OpenRouter respondió 500: *** rechazada')
   })
 
   it('200 sin choices ⊥ es una respuesta vacía: es malformed_response', async () => {
@@ -253,6 +465,9 @@ describe('httpDeLLMError — el mensaje correcto produce la acción correcta', (
     ['rate_limit', 429],
     ['no_credits', 402],
     ['auth', 400],
+    ['model_not_found', 400],
+    ['unsupported', 400],
+    ['no_private_provider', 400],
     ['bad_request', 500],
     ['network', 502],
     ['provider_error', 502],

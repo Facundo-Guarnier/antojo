@@ -1,5 +1,5 @@
 import { Minus, Plus, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   escribirCantidad,
   escribirGramos,
@@ -35,6 +35,8 @@ interface Props {
   onQuitar: () => void
   /** Enter en la cantidad: ya está, se sigue con otro alimento. */
   onListo: () => void
+  /** Debajo de la cantidad, a todo el ancho. */
+  children?: ReactNode
 }
 
 /** `aria-disabled` y no `disabled`: al llegar al tope el botón conserva el foco. */
@@ -49,6 +51,7 @@ export function RenglonDeAlimento({
   onMedida,
   onQuitar,
   onListo,
+  children,
 }: Props) {
   const { alimento, porciones, medida, texto } = renglon
   const { nombre } = alimento
@@ -169,6 +172,7 @@ export function RenglonDeAlimento({
             : 'Es más de lo que se puede guardar. Probá con una cantidad menor.'}
         </p>
       ) : null}
+      {children ? <div className="col-span-full min-w-0">{children}</div> : null}
     </li>
   )
 }

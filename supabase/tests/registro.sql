@@ -215,6 +215,87 @@ BEGIN
   PERFORM pg_temp.espera('comida: lo registrado queda', format('%s %s', (pg_temp.registro('habitual')).nombre, (pg_temp.registro('habitual')).comida_id IS NULL), 'Prueba t');
 END $$;
 
+-- ── Plan y eventos ───────────────────────────────────────────────────────────
+
+INSERT INTO antojo.eventos (id, dueno, dia, tipo) SELECT pg_temp.id_de(q, 'evento'), pg_temp.id_de(q, 'cuenta'), '2026-03-10', 'cita' FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.plan (id, dueno, dia, momento, nombre, evento_id, salteada)
+SELECT pg_temp.id_de(q, p), pg_temp.id_de(q, 'cuenta'), '2026-03-10', 'cena', 'Planeada', pg_temp.id_de(q, 'evento'), p = 'plan2'
+FROM unnest(ARRAY['ana', 'beto']) q CROSS JOIN unnest(ARRAY['plan1', 'plan2']) p;
+
+-- Qué registro resolvió cada planeada, por nombre, y si figura como salteada.
+CREATE FUNCTION pg_temp.del_plan(p_cual TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT coalesce((SELECT string_agg(r.nombre, ',') FROM antojo.registros r WHERE r.plan_id = pl.id), 'nadie') || CASE WHEN pl.salteada THEN ' salteada' ELSE '' END
+  FROM antojo.plan pl WHERE pl.id = pg_temp.id_de('ana', p_cual)
+$$;
+
+DO $$
+DECLARE
+  v_1 JSONB := jsonb_build_object('plan_id', pg_temp.id_de('ana', 'plan1'));
+  v_2 JSONB := jsonb_build_object('plan_id', pg_temp.id_de('ana', 'plan2'));
+BEGIN
+  PERFORM pg_temp.espera('plan: sin registro', pg_temp.del_plan('plan1'), 'nadie');
+  PERFORM pg_temp.espera('plan: se confirma', pg_temp.registrar('ana', 'p1', v_1 || '{"nombre": "Primera"}'), '1');
+  PERFORM pg_temp.espera('plan: queda atado', pg_temp.del_plan('plan1'), 'Primera');
+  PERFORM pg_temp.espera('plan: confirmar desde otro lado no falla', pg_temp.registrar('ana', 'p1b', v_1 || '{"nombre": "Segunda"}'), '1');
+  PERFORM pg_temp.espera('plan: ni duplica', pg_temp.del_plan('plan1'), 'Primera');
+  PERFORM pg_temp.espera('plan: el segundo registro no existe', (pg_temp.registro('p1b')).nombre, NULL);
+  PERFORM pg_temp.espera('plan: tampoco por fuera de la función', pg_temp.como('ana', format('UPDATE antojo.registros SET plan_id = %L WHERE id = %L', pg_temp.id_de('ana', 'plan1'), pg_temp.id_de('registro', 'repetido'))), '23505');
+  PERFORM pg_temp.espera('plan: corregir lo comido', pg_temp.reemplazar('ana', '{p1}', 'p1c', 'Corregida'), '1');
+  PERFORM pg_temp.espera('plan: conserva a cuál correspondía', pg_temp.del_plan('plan1'), 'Corregida');
+  PERFORM pg_temp.espera('plan: borrar lo comido la deja sin registrar', pg_temp.como('ana', format('DELETE FROM antojo.registros WHERE id = %L', pg_temp.id_de('registro', 'p1c'))) || ' ' || pg_temp.del_plan('plan1'), '1 nadie');
+  PERFORM pg_temp.espera('plan: una salteada', pg_temp.del_plan('plan2'), 'nadie salteada');
+  PERFORM pg_temp.espera('plan: un registro que falla no la toca', pg_temp.registrar('ana', 'p2', v_2 || '{"items": []}') || ' ' || pg_temp.del_plan('plan2'), '22023 items_invalidos nadie salteada');
+  PERFORM pg_temp.espera('plan: si al final comió, deja de estar salteada', pg_temp.registrar('ana', 'p2', v_2 || '{"nombre": "Al final"}') || ' ' || pg_temp.del_plan('plan2'), '1 Al final');
+  PERFORM pg_temp.espera('plan: uno que no existe', pg_temp.registrar('ana', 'p3', jsonb_build_object('plan_id', gen_random_uuid())), '22023 plan_no_disponible');
+  PERFORM pg_temp.espera('plan: borrar la planeada', pg_temp.como('ana', format('DELETE FROM antojo.plan WHERE id = %L', pg_temp.id_de('ana', 'plan2'))), '1');
+  PERFORM pg_temp.espera('plan: lo comido queda', format('%s %s', (pg_temp.registro('p2')).nombre, (pg_temp.registro('p2')).plan_id IS NULL), 'Al final t');
+
+  PERFORM pg_temp.espera('plan: una habitual no lleva calorías a ojo', pg_temp.como('ana', format($q$INSERT INTO antojo.plan (dia, momento, nombre, comida_id, kcal) VALUES ('2026-03-11', 'cena', 'x', %L, 5)$q$, pg_temp.id_de('ana', 'comida'))), '23514');
+  PERFORM pg_temp.espera('evento: calidad del encuentro solo si corresponde', pg_temp.como('ana', $q$INSERT INTO antojo.eventos (dia, tipo, encuentro) VALUES ('2026-03-11', 'reunion', 5)$q$), '23514');
+  PERFORM pg_temp.espera('evento: un criterio vacío no', pg_temp.como('ana', $q$INSERT INTO antojo.eventos (dia, tipo, criterios) VALUES ('2026-03-11', 'cita', ARRAY['liviano', NULL])$q$), '23514');
+  PERFORM pg_temp.espera('evento: control', pg_temp.como('ana', $q$INSERT INTO antojo.eventos (dia, hora, tipo, criterios, encuentro) VALUES ('2026-03-11', '21:30', 'intimo', ARRAY['liviano', 'sin ajo'], 5)$q$), '1');
+  PERFORM pg_temp.espera('evento: borrarlo', pg_temp.como('ana', format('DELETE FROM antojo.eventos WHERE id = %L', pg_temp.id_de('ana', 'evento'))), '1');
+  PERFORM pg_temp.espera('evento: la comida planeada queda', pg_temp.del_plan('plan1'), 'nadie');
+END $$;
+
+-- ── IA: claves y modelos ─────────────────────────────────────────────────────
+
+DO $$
+DECLARE
+  v_cifrada CONSTANT TEXT := 'v1.' || repeat('A', 16) || '.' || repeat('B', 40);
+  c_clave CONSTANT TEXT := 'INSERT INTO antojo.claves_ia (proveedor, cifrada, pista) VALUES (%L, %L, %L)';
+  c_modelo CONSTANT TEXT := 'INSERT INTO antojo.modelos_ia (id, proveedor, modelo, predeterminado) VALUES (%L, %L, %L, %L)';
+  c_elegir CONSTANT TEXT := 'SELECT antojo.elegir_modelo_ia(%L)';
+  m1 UUID := pg_temp.id_de('ana', 'modelo-1');
+  m2 UUID := pg_temp.id_de('ana', 'modelo-2');
+BEGIN
+  PERFORM pg_temp.espera('clave: se guarda cifrada', pg_temp.como('ana', format(c_clave, 'claude', v_cifrada, 'abcd')), '1');
+  PERFORM pg_temp.espera('clave: una por proveedor', pg_temp.como('ana', format(c_clave, 'claude', v_cifrada, 'abcd')), '23505');
+  PERFORM pg_temp.espera('clave: sin cifrar no entra', pg_temp.como('ana', format(c_clave, 'grok', 'una-clave-inventada-sin-cifrar', 'frar')), '23514');
+  PERFORM pg_temp.espera('clave: una enorme no entra', pg_temp.como('ana', format(c_clave, 'grok', v_cifrada || repeat('C', 1000), 'abcd')), '23514');
+  PERFORM pg_temp.espera('clave: la pista son 4 caracteres', pg_temp.como('ana', format(c_clave, 'grok', v_cifrada, 'abcde')), '23514');
+  PERFORM pg_temp.espera('clave: otro proveedor no entra', pg_temp.como('ana', format(c_clave, 'otro', v_cifrada, 'abcd')), '23514');
+
+  PERFORM pg_temp.espera('modelo: se agrega', pg_temp.como('ana', format(c_modelo, m1, 'claude', 'modelo-uno', true)), '1');
+  PERFORM pg_temp.espera('modelo: en OpenRouter va con barra', pg_temp.como('ana', format(c_modelo, m2, 'openrouter', 'empresa/modelo-dos', false)), '1');
+  PERFORM pg_temp.espera('modelo: en OpenRouter sin barra no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'openrouter', 'modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: en los demás con barra no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'empresa/modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: con espacios no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'un modelo', false)), '23514');
+  PERFORM pg_temp.espera('modelo: repetido no entra', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'claude', 'modelo-uno', false)), '23505');
+  PERFORM pg_temp.espera('modelo: otra persona puede tener el mismo', pg_temp.como('beto', format(c_modelo, pg_temp.id_de('beto', 'modelo-1'), 'claude', 'modelo-uno', true)), '1');
+  PERFORM pg_temp.espera('modelo: un solo predeterminado', pg_temp.como('ana', format(c_modelo, gen_random_uuid(), 'gemini', 'modelo-tres', true)), '23505');
+
+  PERFORM pg_temp.espera('elegir: cambia el predeterminado', pg_temp.como('ana', format(c_elegir, m2)), '1');
+  PERFORM pg_temp.espera('elegir: queda solo ese', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('ana', 'cuenta') AND predeterminado), 'empresa/modelo-dos');
+  PERFORM pg_temp.espera('elegir: repetirlo no cambia nada', pg_temp.como('ana', format(c_elegir, m2)), '1');
+  PERFORM pg_temp.espera('elegir: uno que no existe', pg_temp.como('ana', format(c_elegir, gen_random_uuid())), '22023 no_existe');
+  PERFORM pg_temp.espera('elegir: sin decir cuál', pg_temp.como('ana', 'SELECT antojo.elegir_modelo_ia(NULL)'), '22023 no_existe');
+  PERFORM pg_temp.espera('elegir: si falla, sigue el que estaba', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('ana', 'cuenta') AND predeterminado), 'empresa/modelo-dos');
+  PERFORM pg_temp.espera('elegir: el de beto no cambia', (SELECT string_agg(modelo, ',') FROM antojo.modelos_ia WHERE dueno = pg_temp.id_de('beto', 'cuenta') AND predeterminado), 'modelo-uno');
+END $$;
+
+INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (pg_temp.id_de('beto', 'cuenta'), 'grok', 'v1.' || repeat('A', 16) || '.' || repeat('B', 40), 'abcd');
+
 -- ── Borrar mis datos ─────────────────────────────────────────────────────────
 
 INSERT INTO antojo.dias (dueno, dia, notas) SELECT pg_temp.id_de(q, 'cuenta'), '2026-03-10', 'x' FROM unnest(ARRAY['ana', 'beto']) q;

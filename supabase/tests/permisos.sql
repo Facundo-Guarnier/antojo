@@ -18,6 +18,9 @@ CREATE FUNCTION pg_temp.espera(p_caso TEXT, p_obtenido TEXT, p_esperado TEXT) RE
     p_caso || CASE WHEN p_obtenido IS NOT DISTINCT FROM p_esperado THEN '' ELSE format(' (esperaba %s, dio %s)', p_esperado, p_obtenido) END)
 $$;
 
+-- Con la forma de una clave cifrada; no lo es.
+CREATE FUNCTION pg_temp.cifrada() RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$ SELECT 'v1.' || repeat('A', 16) || '.' || repeat('B', 40) $$;
+
 -- Corre una sentencia como esa persona. Devuelve cuántas filas tocó o leyó, o el código del error.
 CREATE FUNCTION pg_temp.como(p_quien TEXT, p_sql TEXT, p_aal TEXT DEFAULT 'aal1', p_rol TEXT DEFAULT 'authenticated')
 RETURNS TEXT LANGUAGE plpgsql AS $$
@@ -70,6 +73,10 @@ BEGIN
     INSERT INTO antojo.dias (dueno, dia, completo) VALUES (u, '2026-01-10', true);
     INSERT INTO antojo.sensaciones (dueno, dia, grupo, valor) VALUES (u, '2026-01-10', 'energia', 3);
     INSERT INTO antojo.objetivos (dueno, vigente_desde, kcal) VALUES (u, '2026-01-01', 2000);
+    INSERT INTO antojo.eventos (id, dueno, dia, tipo) VALUES (pg_temp.id_de(q, 'evento'), u, '2026-01-10', 'cita');
+    INSERT INTO antojo.plan (id, dueno, dia, momento, nombre) VALUES (pg_temp.id_de(q, 'plan'), u, '2026-01-10', 'cena', 'Plan de ' || q);
+    INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (u, 'claude', pg_temp.cifrada(), 'abcd');
+    INSERT INTO antojo.modelos_ia (id, dueno, proveedor, modelo, predeterminado) VALUES (pg_temp.id_de(q, 'modelo'), u, 'claude', 'modelo-de-prueba', true);
     IF q <> 'eva' THEN INSERT INTO antojo.preferencias (dueno, consentimiento_version) VALUES (u, antojo.consentimiento_version_vigente()); END IF;
   END LOOP;
 END $$;
@@ -86,6 +93,10 @@ INSERT INTO sentencias VALUES
   ('dias', $q$INSERT INTO antojo.dias (dueno, dia) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01')$q$, 'completo = completo'),
   ('sensaciones', $q$INSERT INTO antojo.sensaciones (dueno, dia, grupo, valor) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'deseo', 4)$q$, 'valor = valor'),
   ('objetivos', $q$INSERT INTO antojo.objetivos (dueno, vigente_desde) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01')$q$, 'kcal = kcal'),
+  ('eventos', $q$INSERT INTO antojo.eventos (dueno, dia, tipo) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'intimo')$q$, 'salio = salio'),
+  ('plan', $q$INSERT INTO antojo.plan (dueno, dia, momento, nombre) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'cena', 'Nuevo')$q$, 'nombre = nombre'),
+  ('claves_ia', $q$INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (pg_temp.id_de('%1$s','cuenta'), 'gemini', pg_temp.cifrada(), 'wxyz')$q$, 'pista = pista'),
+  ('modelos_ia', $q$INSERT INTO antojo.modelos_ia (dueno, proveedor, modelo) VALUES (pg_temp.id_de('%1$s','cuenta'), 'gemini', 'modelo-nuevo')$q$, 'nombre = nombre'),
   ('preferencias', $q$INSERT INTO antojo.preferencias (dueno) VALUES (pg_temp.id_de('%1$s','cuenta'))$q$, 'ocultar_numeros = ocultar_numeros');
 
 SELECT pg_temp.espera('la prueba cubre todas las tablas del esquema',
@@ -180,6 +191,13 @@ BEGIN
   PERFORM pg_temp.espera('registro_items: control, acepta uno propio', pg_temp.como('beto', format($q$INSERT INTO antojo.registro_items (registro_id, alimento_id, nombre, gramos) VALUES (%L, %L, 'x', 10)$q$, b_reg, b_ali)), '1');
   PERFORM pg_temp.espera('registros: no se atan a una comida ajena', pg_temp.como('beto', format('UPDATE antojo.registros SET comida_id = %L WHERE id = %L', a_com, b_reg)), '42501');
   PERFORM pg_temp.espera('registros: control, se atan a una propia', pg_temp.como('beto', format('UPDATE antojo.registros SET comida_id = %L WHERE id = %L', b_com, b_reg)), '1');
+  PERFORM pg_temp.espera('registros: no se atan a un plan ajeno', pg_temp.como('beto', format('UPDATE antojo.registros SET plan_id = %L WHERE id = %L', pg_temp.id_de('ana', 'plan'), b_reg)), '42501');
+  PERFORM pg_temp.espera('registros: control, se atan a un plan propio', pg_temp.como('beto', format('UPDATE antojo.registros SET plan_id = %L WHERE id = %L', pg_temp.id_de('beto', 'plan'), b_reg)), '1');
+  PERFORM pg_temp.espera('plan: no se ata a una comida ajena', pg_temp.como('beto', format('UPDATE antojo.plan SET comida_id = %L WHERE id = %L', a_com, pg_temp.id_de('beto', 'plan'))), '42501');
+  PERFORM pg_temp.espera('plan: no se ata a un evento ajeno', pg_temp.como('beto', format('UPDATE antojo.plan SET evento_id = %L WHERE id = %L', pg_temp.id_de('ana', 'evento'), pg_temp.id_de('beto', 'plan'))), '42501');
+  PERFORM pg_temp.espera('plan: control, se ata a lo propio', pg_temp.como('beto', format('UPDATE antojo.plan SET comida_id = %L, evento_id = %L WHERE id = %L', b_com, pg_temp.id_de('beto', 'evento'), pg_temp.id_de('beto', 'plan'))), '1');
+  PERFORM pg_temp.espera('registrar_comida: rechaza un plan ajeno', pg_temp.como('beto', format('SELECT antojo.registrar_comida(%L)',
+    jsonb_build_object('id', gen_random_uuid(), 'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion', 'plan_id', pg_temp.id_de('ana', 'plan')))), '22023 plan_no_disponible');
   PERFORM pg_temp.espera('porciones: no se mudan a un alimento ajeno', pg_temp.como('beto', format('UPDATE antojo.porciones SET alimento_id = %L WHERE alimento_id = %L', a_ali, b_ali)), '42501');
 
   PERFORM pg_temp.espera('guardar_comida: rechaza un alimento ajeno', pg_temp.como('beto', format('SELECT antojo.guardar_comida(%L)',
@@ -206,8 +224,9 @@ DECLARE
     jsonb_build_array(jsonb_build_object('alimento_id', pg_temp.id_de('catalogo', 'alimento'), 'gramos', 10))));
   v_reemplazo TEXT := format('SELECT antojo.reemplazar_registro(%L, %L)', ARRAY[v_id], jsonb_build_object('id', gen_random_uuid(),
     'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion'));
+  v_elegir TEXT := 'SELECT antojo.elegir_modelo_ia(%L)';
 BEGIN
-  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_reemplazo, 'SELECT antojo.borrar_mis_datos()'] LOOP
+  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_reemplazo, format(v_elegir, pg_temp.id_de('ana', 'modelo')), 'SELECT antojo.borrar_mis_datos()'] LOOP
     PERFORM pg_temp.espera('RPC sin sesión: ' || left(f, 32), pg_temp.como('', f, NULL, 'anon'), '42501');
     PERFORM pg_temp.espera('RPC sin acceso: ' || left(f, 32), pg_temp.como('dani', f, 'aal2'), '42501 sin_acceso');
     PERFORM pg_temp.espera('RPC con TOTP y sesión aal1: ' || left(f, 32), pg_temp.como('caro', f), '42501 sin_acceso');
@@ -220,6 +239,13 @@ BEGIN
   PERFORM pg_temp.espera('reemplazar_registro: sin consentimiento', pg_temp.como('eva', v_reemplazo), '42501 sin_consentimiento');
   PERFORM pg_temp.espera('reemplazar_registro: no toca el de otra persona', pg_temp.como('beto', v_reemplazo), '22023 no_existe');
   PERFORM pg_temp.espera('reemplazar_registro: control', pg_temp.como('ana', v_reemplazo), '1');
+  PERFORM pg_temp.espera('elegir_modelo_ia: sin consentimiento', pg_temp.como('eva', format(v_elegir, pg_temp.id_de('eva', 'modelo'))), '42501 sin_consentimiento');
+  PERFORM pg_temp.espera('elegir_modelo_ia: no elige el de otra persona', pg_temp.como('beto', format(v_elegir, pg_temp.id_de('ana', 'modelo'))), '22023 no_existe');
+  PERFORM pg_temp.espera('elegir_modelo_ia: después del rechazo, cada una sigue con el suyo',
+    (SELECT count(*)::text FROM antojo.modelos_ia WHERE predeterminado AND id IN (pg_temp.id_de('ana', 'modelo'), pg_temp.id_de('beto', 'modelo'))), '2');
+  PERFORM pg_temp.espera('elegir_modelo_ia: control', pg_temp.como('ana', format(v_elegir, pg_temp.id_de('ana', 'modelo'))), '1');
+  PERFORM pg_temp.espera('claves_ia: no se pasan a otra persona', pg_temp.como('ana', format('UPDATE antojo.claves_ia SET dueno = %L WHERE proveedor = %L', pg_temp.id_de('dani', 'cuenta'), 'gemini')), '42501');
+  PERFORM pg_temp.espera('modelos_ia: no se pasan a otra persona', pg_temp.como('ana', format('UPDATE antojo.modelos_ia SET dueno = %L WHERE modelo = %L', pg_temp.id_de('dani', 'cuenta'), 'modelo-nuevo')), '42501');
   PERFORM pg_temp.espera('tengo_acceso: true con acceso', pg_temp.como('ana', 'SELECT 1 WHERE antojo.tengo_acceso()'), '1');
   PERFORM pg_temp.espera('tengo_acceso: false revocado', pg_temp.como('dani', 'SELECT 1 WHERE antojo.tengo_acceso()'), '0');
 END $$;
@@ -233,6 +259,8 @@ BEGIN
   PERFORM pg_temp.espera('consentimiento: sigue sin escribir', pg_temp.como('eva', v_agregar), '42501');
   PERFORM pg_temp.espera('consentimiento: una fecha sin versión no vale', pg_temp.como('eva', 'UPDATE antojo.preferencias SET consentimiento_en = now() WHERE true'), '1');
   PERFORM pg_temp.espera('consentimiento: la fecha sin versión no se guarda', (SELECT consentimiento_en::text FROM antojo.preferencias WHERE dueno = pg_temp.id_de('eva', 'cuenta')), NULL);
+  PERFORM pg_temp.espera('consentimiento: la anterior ya no alcanza', pg_temp.como('eva', 'UPDATE antojo.preferencias SET consentimiento_version = 1 WHERE true'), '1');
+  PERFORM pg_temp.espera('consentimiento: con la anterior no escribe', pg_temp.como('eva', v_agregar), '42501');
   PERFORM pg_temp.espera('consentimiento: otra versión no vale', pg_temp.como('eva', 'UPDATE antojo.preferencias SET consentimiento_version = 999 WHERE true'), '1');
   PERFORM pg_temp.espera('consentimiento: con otra versión no escribe', pg_temp.como('eva', v_agregar), '42501');
   PERFORM pg_temp.espera('consentimiento: se da con la versión vigente', pg_temp.como('eva', $q$UPDATE antojo.preferencias SET consentimiento_version = antojo.consentimiento_version_vigente(), consentimiento_en = '2001-01-01' WHERE true$q$), '1');

@@ -1,29 +1,125 @@
-# Catálogo piloto
+# Catálogo de alimentos
 
-30 alimentos frecuentes, con valores por 100 g y 50 porciones caseras. Todos entran como «sin revisar».
+326 alimentos con valores por 100 g y 490 porciones caseras. 311 figuran como «revisado» y 15 como «sin revisar». Otros 24, que
+venían del catálogo anterior, quedan archivados en la base.
+
+**«Revisado» no quiere decir que lo miró una persona.** En los de USDA quiere decir que pasó el control de una segunda IA y las
+reglas fijas. En los de etiqueta, que una IA leyó la página de la marca, otra la volvió a abrir y comparó cada número, y la
+cuenta cierra. No quiere decir que todas las marcas sean iguales: es el valor de un producto.
+Hasta ahora ninguna persona revisó el catálogo ni pesó una porción.
 
 ## Fuentes y atribución
 
-USDA FoodData Central, dominio público (CC0 1.0). Cita pedida por la fuente: U.S. Department of Agriculture, Agricultural
-Research Service. FoodData Central. fdc.nal.usda.gov.
+**Valores: USDA FoodData Central**, dominio público (CC0 1.0). Cita pedida por la fuente: U.S. Department of Agriculture,
+Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.
 
 | Base                         | Archivo                                            | Alimentos | Origen en la tabla |
 | ---------------------------- | -------------------------------------------------- | --------- | ------------------ |
-| SR Legacy (2018-04)          | `FoodData_Central_sr_legacy_food_json_2018-04.zip` | 26        | `usda_sr`          |
-| FNDDS 2021-2023 (2024-10-31) | `FoodData_Central_survey_food_json_2024-10-31.zip` | 4         | `usda_fndds`       |
+| SR Legacy (2018-04)          | `FoodData_Central_sr_legacy_food_json_2018-04.zip` | 261       | `usda_sr`          |
+| FNDDS 2021-2023 (2024-10-31) | `FoodData_Central_survey_food_json_2024-10-31.zip` | 49        | `usda_fndds`       |
 
 El volcado no se versiona. `tools/catalogo/valores.json` guarda lo extraído y el SHA-256 de cada JSON leído.
 
-## Criterio
+**Etiquetas publicadas: 16 alimentos** (`etiqueta`). Los números salen de la página de la propia marca argentina; se copiaron solo
+los números. La dirección, la fecha de lectura y la porción declarada están en el campo `etiqueta` de `alimentos.json`.
 
-- Alimentos frecuentes en la Argentina, con par crudo y cocido en arroz, fideos y carne vacuna. La selección es de criterio:
-  no se cruzó con ENNyS 2.
-- Arroz sin enriquecer. Fideos enriquecidos, porque acá la harina de trigo lo está (ley 25.630). El nivel de enriquecimiento
-  de EE. UU. no se comparó con el argentino.
-- Un nutriente sin dato queda `NULL`. En estos 30 no falta ninguno: los ceros que hay son ceros de la fuente.
-- La energía es el nutriente 1008 (número 208). El alcohol no se guarda: está dentro de las kcal de cerveza y vino.
-- Cada alimento declara su `fdc_id` y la descripción exacta de USDA. Si no coinciden, la extracción falla.
-- La equivalencia de cada uno está en el campo `nota` de `tools/catalogo/alimentos.json`.
+- Valor por 100 g = declarado × 100 ÷ porción, con un decimal. La etiqueta ya viene redondeada: en una porción chica el error
+  crece (0,5 g en 25 g son 2 g cada 100). Si la página trae la columna de 100 g, se usa esa cuando es la más precisa.
+- Lo que la etiqueta no dice queda `NULL`; casi ninguna declara calcio ni hierro. «No aporta cantidades significativas de…» es una
+  declaración y se carga como 0, en `sin_cantidad_significativa`.
+- En las bebidas, 1 ml cuenta como 1 g.
+- Es el producto de una marca y las otras pueden diferir bastante: otra prepizza declara 305 kcal contra 228, y los
+  bizcochos de grasa más conocidos tienen 29,6 % de grasa contra 36,7 %. Está en la `nota` de cada uno. Las páginas cambian; para volver a mirarlas, `verificar-fuente.py`
+  lista las direcciones.
+
+**Frecuencia de consumo: ENNyS 2**, CC BY 4.0. Se usó para pesar algunas dudas y ver qué falta, no para los valores. Las
+«veces» son recordatorios de 24 h con ese alimento, sobre 26.028, sin ponderar y de todas las edades.
+Atribución (redacción propia, no se buscó una cita oficial): Fuente: Ministerio de Salud de la Nación (Argentina). Base de
+datos de la 2° Encuesta Nacional de Nutrición y Salud (ENNyS2) 2018-2019. datos.salud.gob.ar. CC BY 4.0. Frecuencias
+calculadas a partir de la base de alimentos, bebidas y suplementos.
+
+**Comparación con productos argentinos:** Open Food Facts, FatSecret y Fitia (datos cargados por usuarios), fichas de Uruguay y
+algunas páginas de marcas. Sirvieron para elegir la equivalencia o la porción, nunca como fuente de un valor; no se vieron envases.
+
+## Cómo se revisa
+
+1. **Una IA propone** la equivalencia en USDA, el nombre, los sinónimos y las porciones.
+2. **Otra IA controla** cada fila: correcta, corregida, dudosa o fuera. Los 30 del piloto los propuso una sesión y los revisó
+   otra, con el mismo criterio.
+3. **Reglas fijas** (`tools/catalogo/reglas.mjs`): si algo no cumple, el SQL no se genera.
+   - Energía a menos de 15 % de Atwater (4/4/9 y 7 del alcohol), o una excepción con motivo en `excepcion_atwater`. Hay 32:
+     verduras, choclo, salvado, limón, vinagres y bebidas de casi cero kcal.
+   - Proteínas, carbohidratos y grasas suman 101 g como máximo.
+   - Nombre único sin contar mayúsculas ni tildes. Ningún sinónimo es el nombre de otro alimento.
+   - Una sola porción predeterminada; cada porción pesa entre 1 y 1000 g.
+   - Los topes de la base.
+   - Una etiqueta lleva dirección, fecha, porción y los ocho nutrientes escritos, aunque sean `null`.
+4. **Una persona mira los dudosos.** Van como `"revision": "sin_revisar"` con su `duda`, y la app los muestra «sin revisar».
+
+Un nutriente sin dato queda `NULL`, nunca 0. Hay 36: 31 son de etiquetas (calcio, hierro y el sodio de la gaseosa lima limón) y 5
+son de fibra en filas de USDA (fideos frescos, crudos y cocidos; bizcochuelo; langostinos; aceto balsámico). El alcohol no se guarda: está dentro de las kcal. La equivalencia de cada alimento está en el campo `nota`.
+
+## Dudosos que quedan
+
+Siguen «sin revisar» porque no hay una fuente argentina que cierre la duda. El texto completo está en el campo `duda`.
+
+| Alimento                                       | Qué se usó (kcal por 100 g)           | Por qué se duda                                         |
+| ---------------------------------------------- | ------------------------------------- | ------------------------------------------------------- |
+| Milanesa de carne, frita                       | Ternera empanada, en sartén (238)     | Frita en mucho aceite tiene más grasa                   |
+| Mate o infusión de hierbas                     | Té de hierbas (1)                     | USDA no tiene yerba mate                                |
+| Zapallo, hervido                               | Hubbard (30)                          | El anco da cerca de 40; el cabutiá puede tener más      |
+| Asado de tira, crudo y cocido                  | Chuck short ribs (235 y 305)          | No hay valor argentino por corte; el cocido es braseado |
+| Vacío desgrasado, crudo y a la parrilla        | Flank desgrasado (155 y 192)          | Con su grasa suma bastante más                          |
+| Paleta vacuna sin grasa, cruda y a la cacerola | Arm pot roast, solo magro (132 y 214) | Con la grasa a la vista da 244 y 302                    |
+| Quiche de espinaca                             | Spinach quiche (299)                  | No sirve para una tarta de verdura casera               |
+| Sándwich de bife                               | Steak sandwich (249)                  | No sirve para un lomito completo                        |
+| Galletitas dulces simples                      | Animal crackers y tea biscuits (446)  | Falta la etiqueta de una tipo María argentina           |
+| Bola de fraile rellena                         | Dona con levadura y jalea (340)       | Con dulce de leche o crema pastelera cambia             |
+| Café con leche, sin azúcar                     | Latte (43)                            | La proporción de leche cambia mucho                     |
+| Tofu firme, crudo                              | Tofu firme de marca de EE. UU. (85)   | Falta una etiqueta argentina                            |
+
+Para cerrar una duda se cambia `alimentos.json` (`"revision": "revisado"` y sin `duda`) y se regenera. **Cambiar el nombre, el
+`fdc_id` o el código de una etiqueta crea otra fila:** la migración archiva sola la anterior.
+
+## Cambios del 2026-12-28
+
+Los 26 que estaban en duda, más lo que faltaba. Kcal por 100 g.
+
+| Antes                                     | Después                                                                                                                                                                                   | Motivo                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Jugo en polvo, preparado (25)             | Igual, con etiqueta (7)                                                                                                                                                                   | El de USDA lleva solo azúcar; este es de los rotulados «bajas calorías»               |
+| Queso cremoso, mozzarella (299)           | Igual, con etiqueta (303,3)                                                                                                                                                               | Resuelto. También se encuentra como «cuartirolo»                                      |
+| Arvejas en lata, frescas (68)             | Igual, con etiqueta de secas remojadas (116,9)                                                                                                                                            | Resuelto: son las que se venden como arvejas comunes                                  |
+| Palitos salados, con sésamo (541)         | Igual, con etiqueta (552)                                                                                                                                                                 | Resuelto: el sodio baja de 1.490 a 840 mg                                             |
+| Mayonesa light de EE. UU. (238)           | Igual, con etiqueta (218)                                                                                                                                                                 | Resuelto                                                                              |
+| Gaseosa lima limón de EE. UU. (41)        | Igual, con etiqueta (29,5)                                                                                                                                                                | Resuelto. El sodio queda sin dato: la página lo trae mal                              |
+| Agua saborizada (18)                      | Agua saborizada (35) y Agua saborizada, bajas calorías (17,5)                                                                                                                             | Son dos productos distintos; las dos con etiqueta                                     |
+| Ñoquis de papa, cocidos (135)             | Ñoquis de papa, crudos, con etiqueta (169)                                                                                                                                                | La receta de USDA traía manteca y leche, que se contaban dos veces                    |
+| Sushi surtido (94)                        | Sushi, roll California (94)                                                                                                                                                               | Era el valor de ese roll; ahora la fila de USDA es la suya. Resuelto                  |
+| Bola de fraile (421)                      | Dona glaseada (421) y Bola de fraile rellena (340)                                                                                                                                        | Era una dona glaseada. La rellena sigue en duda                                       |
+| Tarta de espinaca (299)                   | Quiche de espinaca (299)                                                                                                                                                                  | Es un quiche; el nombre engañaba                                                      |
+| Tarta de jamón y queso (387)              | Afuera                                                                                                                                                                                    | Era un quiche con carne, ave o pescado                                                |
+| Masa de hojaldre, cruda (551)             | Afuera; está Tapa de tarta, cruda                                                                                                                                                         | El doble de energía que una tapa hojaldrada argentina                                 |
+| Sándwich de lomito (249)                  | Sándwich de bife (249)                                                                                                                                                                    | No tiene jamón, queso, huevo ni mayonesa                                              |
+| Asado de tira, crudo (390) y cocido (471) | Igual, con otro corte (235 y 305)                                                                                                                                                         | 36 % de grasa es mucho para el corte argentino                                        |
+| Vacío, crudo (165) y a la parrilla (192)  | Vacío desgrasado (155 y 192)                                                                                                                                                              | El nombre no avisaba que va sin grasa. El crudo pasa a la misma calidad que el cocido |
+| Paleta vacuna (roast beef), 244 y 302     | Paleta vacuna sin grasa, 132 y 214                                                                                                                                                        | Eran dos cortes en un nombre; queda la paleta, solo magra                             |
+| Zapallo, hervido, pumpkin (20)            | Igual, hubbard (30)                                                                                                                                                                       | El pumpkin es mucho más aguado                                                        |
+| Galletitas tipo María (406)               | Galletitas dulces simples (446)                                                                                                                                                           | La fila anterior traía calcio y hierro en 0                                           |
+| Café con leche, con azúcar (40)           | Café con leche, sin azúcar (43)                                                                                                                                                           | El azúcar se carga aparte                                                             |
+| Tofu firme (144)                          | Igual, de marca (85)                                                                                                                                                                      | Tres tofus firmes de marca coinciden en 80 a 85                                       |
+| Milanesa de carne, frita; Mate            | Sin cambios                                                                                                                                                                               | No hay una opción mejor                                                               |
+| No estaban                                | Yogur entero saborizado (102,4), yogur bebible saborizado (65,5), bizcochos de grasa (566,7), tapa de tarta (263,3), tapa de empanada (271,4), prepizza (228), alfajor de chocolate (429) | Etiquetas publicadas                                                                  |
+
+## Qué falta
+
+- **Pan criollo o semita** (2.222 veces en ENNyS 2): no se encontró una página de marca que se pueda leer con sus valores. La única,
+  de una panificadora, ya no abre.
+- **Grasa vacuna** (878 veces): no se buscó.
+- **Sin equivalente:** queso crema light argentino. El «entero» usa el bajo en grasa de EE. UU., que es el que se le parece.
+- **151 porciones de alimentos de USDA no salen de USDA:** la mayoría son estimaciones sin pesar. Las más inciertas son el pan
+  árabe, la barra de cereal, la factura, el muslo y la pata de pollo crudos.
+- **Enriquecimiento:** el hierro de harinas, cereales y galletitas sigue la norma de EE. UU., no la ley 25.630.
 
 ## Cómo se reproduce
 
@@ -31,40 +127,28 @@ Descargar los dos zip de `https://fdc.nal.usda.gov/fdc-datasets/` y descomprimir
 
 ```bash
 node tools/catalogo/traer-valores.mjs <carpeta>              # escribe valores.json
-node tools/catalogo/generar-sql.mjs                          # escribe el SQL y muestra los controles
-python -I tools/catalogo/verificar-fuente.py <carpeta>       # compara el SQL con la descarga
+node tools/catalogo/generar-sql.mjs                          # aplica las reglas y escribe el SQL
+python -I tools/catalogo/verificar-fuente.py <carpeta>       # compara el SQL con la descarga y lista las etiquetas
 npx vitest run tools/catalogo
+node tools/scripts/probar-borrador.mjs catalogo_corregido    # lo aplica en una base descartable
 ```
 
-El SQL (`supabase/migrations/20261226172941_catalogo_piloto.sql`) requiere el esquema `antojo` y se puede correr más de una vez.
-Identifica cada alimento por origen, código y nombre: cambiar un nombre crea otra fila y deja la anterior. Tampoco borra
-porciones quitadas del JSON. Si cambian los nutrientes de un alimento ya revisado, vuelve a «sin revisar».
+La versión vigente es `supabase/migrations/20261228174334_catalogo_corregido.sql`. Para cambiarla, el generador escribe un borrador
+en `supabase/migrations-draft/`, que se promueve con otro nombre (`RUTA_SQL`, en `generar-sql.mjs`). Las migraciones anteriores son
+`20261226172941_catalogo_piloto.sql` y `20261228162234_catalogo_ampliado.sql`. Se puede correr más de una vez, con o sin las
+anteriores, e identifica cada alimento por origen, código y nombre.
 
-## Controles del 2026-12-26
+- **Bajas:** una fila del catálogo común que ya no está en el JSON se archiva (`archivado_en`), no se borra: puede estar en una
+  comida habitual o en un registro. Si vuelve al JSON, se recupera. No toca los alimentos de las personas.
+- **Porciones:** no borra las quitadas del JSON.
+- **Revisión:** se aplica la del JSON si cambiaron los nutrientes o si la fila estaba «sin revisar»; una marcada «revisado» en la
+  base no baja sola mientras sus nutrientes no cambien.
 
+## Controles del 2026-12-28
+
+- Contra la fuente: 310 filas de USDA y 2.480 valores, sin diferencias. Las 16 de etiqueta coinciden con lo anotado en el JSON.
+- Segundo control de las etiquetas: otra IA volvió a abrir las 15 páginas y comparó los números uno por uno, sin diferencias.
+  Las tablas del queso cremoso y de los dos yogures son imágenes y se leyeron a la vista.
+- En una base descartable, sobre el piloto y el ampliado: 326 alimentos vigentes (15 sin revisar), 24 archivados y 490 porciones
+  vigentes. La segunda corrida no tocó ninguna fila. Sobre un catálogo vacío: 326 y 490, sin archivados.
 - Arroz blanco cocido, 150 g: 195 kcal.
-- Contra la fuente: 30 filas y 240 valores, sin diferencias ni `NULL`.
-- Atwater (4/4/9 y 7 del alcohol), desvíos de más del 15 %:
-
-| Alimento        | kcal de la fuente | kcal calculadas | Lectura                                  |
-| --------------- | ----------------- | --------------- | ---------------------------------------- |
-| Tomate          | 18                | 20,88           | Verdura: los factores generales exageran |
-| Café solo       | 1                 | 0,66            | Redondeo sobre casi cero                 |
-| Mate o infusión | 1                 | 0,8             | Redondeo sobre casi cero                 |
-
-## Tiempo de máquina
-
-Unos 6 minutos de sesión de un agente, desde la descarga hasta los controles. Dentro de eso: descarga (17 MB) unos 6 s,
-extracción 2,3 s, generación 0,2 s y verificación 4,4 s. No se midió tiempo de revisión humana.
-
-## Qué tendría que mirar una persona
-
-1. **Equivalencias muy flojas:** queso cremoso (es mozzarella), mate (es un té de hierbas) y milanesa (ternera empanada de
-   EE. UU.).
-2. **Equivalencias aproximadas:** pan francés, fideos, carnes, galletitas de agua (sodio y hierro), empanada y pizza.
-3. **Gramajes estimados por el agente, sin pesar ni fuente (19):** porción de arroz crudo 70 y plato cocido 250; porción de
-   fideos secos 80 y plato cocido 220; miñón 50 y rodaja de pan 30; bife crudo 150 y cocido 110; milanesa 120; vaso de leche
-   206; pote de yogur 190; porción de queso 30; pocillo 70; galletita 7; empanada 100; porción de pizza 130; lata de cerveza
-   476 y vaso 250; vaso de gaseosa 208. Las otras 31 porciones salen de las porciones de USDA del mismo alimento.
-4. **Que falta:** agua, lechuga, cebolla, lentejas y pollo crudos, papa cruda, dulce de leche, galletitas dulces y leche
-   descremada.

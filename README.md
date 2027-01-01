@@ -2,19 +2,20 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: etapa 1 programada, sin publicar.** Todavía no hay un sitio para usarla. Funciona en local: comidas habituales, registro, objetivos y cierre del día. El catálogo es un piloto de 30 alimentos sin revisar. Lo demás está planificado.
+> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funcionan en local el plan semanal, el registro, los eventos, los objetivos y el cierre del día. La carga por texto está hecha y probada con un proveedor de IA simulado, pero no anda con `npm run dev`: la base local compartida no publica las edge functions de Antojo. Lo demás está planificado.
 
 ## Qué hace hoy
 
 - **Hoy**: registrar una comida habitual en dos toques, buscar alimentos o estimar rápido lo que comiste afuera. Calorías y macros contra tu objetivo, y se pueden ocultar.
+- **Carga por texto**, opcional: escribir «dos empanadas y una cerveza», corregir lo que se entendió y recién ahí registrar. Usa tu propia clave de OpenRouter, Gemini, Claude o Grok. La IA solo reconoce los alimentos: los valores salen siempre del catálogo.
+- **Semana**: planear cada comida, copiar la semana anterior y confirmar desde Hoy con «Comí esto», «Comí otra cosa» o «Lo salteé».
+- **Eventos**: antes de una cita, un entrenamiento o un día exigente, tus criterios y sugerencias con su fuente; después, un «¿cómo salió?» opcional. Fuera del evento solo se ve una marca neutra.
 - **Cierre del día**: energía, digestión, deseo, sueño y notas. Todo opcional.
-- **Comidas**: tus comidas habituales y tus alimentos, además del catálogo.
-- **Ajustes**: objetivos, apariencia, y exportar o borrar tus datos.
+- **Comidas**: tus comidas habituales y tus alimentos, además de un catálogo de 326. Lo revisó una IA, no una persona, y 15 siguen en duda: [cómo se armó](docs/catalogo.md).
+- **Ajustes**: objetivos, apariencia, claves y modelos de IA, y exportar o borrar tus datos.
 
 ## Qué falta
 
-- **Semana**: armar el plan y confirmar cada comida con «comí esto», «comí otra cosa» o «lo salteé».
-- **Comidas con propósito**: antes de una cita, un entrenamiento o un día exigente, con tus criterios, sugerencias con fuente y un «¿cómo salió?» después.
 - **Cocina**: recetas, tandas, sobras y lista de compras que se tacha sin conexión.
 - **Patrones**: con qué coincidió cada cosa, sin afirmar causas.
 
@@ -26,6 +27,7 @@ Antojo no da consejos médicos. No pregunta por alergias, embarazo ni medicació
 
 - Cada persona ve solo sus datos, y puede exportarlos y borrarlos de verdad.
 - Los datos no van cifrados campo por campo: quien administra la base puede leerlos. La app lo avisa y pide consentimiento antes de guardar algo.
+- La carga por texto manda lo que escribís ahí al proveedor de IA que configuraste. Antojo no guarda ese texto, y sin configurarla no sale nada. Las claves de IA sí se guardan cifradas y no se vuelven a mostrar.
 - Sin analítica de terceros.
 
 ## Stack
@@ -57,7 +59,7 @@ docs/       dominio, evidencia y diseño
 plans/      qué se va a construir y por qué
 public/     cabeceras de seguridad y archivos estáticos
 src/        la app
-supabase/   migraciones
+supabase/   migraciones y edge functions
 tests/      pruebas
 tools/      verificadores y despliegue
 ```
@@ -66,6 +68,7 @@ tools/      verificadores y despliegue
 
 - [Dominio](docs/dominio.md): conceptos, tablas, permisos y reglas de cálculo.
 - [Evidencia](docs/evidencia.md): qué puede sugerir la app, con qué respaldo, y qué no.
+- [Catálogo](docs/catalogo.md): de dónde salen los valores, cómo se controlan y qué está en duda.
 - [Diseño](docs/diseno.md): el tema y las reglas de la interfaz.
 - [Publicación](docs/publicacion.md): qué configurar la primera vez y cómo se publica.
 - [Plan de la primera versión](plans/PRIMERA-VERSION-2026-12.md): alcance, decisiones y etapas.
@@ -73,10 +76,11 @@ tools/      verificadores y despliegue
 
 ## Datos nutricionales
 
-El catálogo usa dos fuentes:
+El catálogo usa estas fuentes:
 
-- [USDA FoodData Central](https://fdc.nal.usda.gov/), de dominio público, para los valores nutricionales.
-- La encuesta argentina ENNyS 2 (CC BY 4.0), para elegir qué alimentos incluir.
+- [USDA FoodData Central](https://fdc.nal.usda.gov/), de dominio público, para casi todos los valores nutricionales.
+- Las etiquetas que publican las marcas, para 16 productos argentinos.
+- La encuesta argentina ENNyS 2 (CC BY 4.0), para ver qué alimentos comunes faltan.
 
 ## Licencia
 

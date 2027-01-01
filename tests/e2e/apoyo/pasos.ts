@@ -1,4 +1,7 @@
 import type { Page } from '@playwright/test'
+import { diaDeHoy, sumarDias } from '../../../src/lib/dia'
+import { CLAVE_DE_MENTIRA, MODELO } from '../../apoyo/functions-de-ia'
+import { servirFunctionsDeIA } from './ia'
 import { expect } from './prueba'
 
 /** Alimentos del catálogo piloto (`supabase/migrations/*_catalogo_piloto.sql`). */
@@ -8,6 +11,10 @@ export const PAPA = 'Papa hervida, sin piel'
 
 export const titulo = (page: Page, nombre: string | RegExp) =>
   page.getByRole('heading', { level: 1, name: nombre })
+
+/** El día de Antojo que está a esa distancia de hoy, en la zona de `playwright.config.ts`. */
+export const diaDesdeHoy = (dias: number) =>
+  sumarDias(diaDeHoy('America/Argentina/Buenos_Aires'), dias)
 
 /** El formulario del login propio. No espera a ver qué pasa después. */
 export async function entrar(page: Page, { email, clave }: { email: string; clave: string }) {
@@ -28,10 +35,10 @@ export async function empezar(page: Page, cuenta: { email: string; clave: string
   await consentir(page)
 }
 
-export const irA = (page: Page, destino: 'Hoy' | 'Comidas' | 'Ajustes') =>
+export const irA = (page: Page, destino: 'Hoy' | 'Semana' | 'Comidas' | 'Ajustes') =>
   page.getByRole('link', { name: destino, exact: true }).click()
 
-export async function abrirRegistrar(page: Page, pestana?: 'Alimentos' | 'A ojo') {
+export async function abrirRegistrar(page: Page, pestana?: 'Alimentos' | 'A ojo' | 'Escribir') {
   await page.getByRole('button', { name: 'Registrar', exact: true }).click()
   const hoja = page.getByRole('dialog')
   await expect(hoja).toBeVisible()
@@ -78,8 +85,100 @@ export async function crearAlimento(page: Page, nombre: string) {
   await expect(page.getByText(`Guardaste «${nombre}»`)).toBeVisible()
 }
 
+/** El día actual en Semana. */
+export const tarjetaDeHoy = (page: Page) => page.locator('section[aria-current="date"]')
+
+/** Lo que se llama así en Semana, en cualquier día. */
+export const enLaSemana = (page: Page, nombre: string) =>
+  page
+    .getByRole('group', { name: 'Los días de la semana' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: `Acciones de ${nombre}`, exact: true }) })
+
+export async function abrirPlanear(page: Page, pestana?: 'A ojo') {
+  await tarjetaDeHoy(page)
+    .getByRole('button', { name: /^Agregar/ })
+    .click()
+  const hoja = page.getByRole('dialog', { name: /^Planear/ })
+  await expect(hoja).toBeVisible()
+  if (pestana) await hoja.getByRole('tab', { name: pestana }).click()
+  return hoja
+}
+
+/** Desde Semana, para hoy. */
+export async function planearAOjo(page: Page, nombre: string, kcal = '') {
+  const hoja = await abrirPlanear(page, 'A ojo')
+  await hoja.getByLabel('Qué comida').fill(nombre)
+  if (kcal) await hoja.getByLabel('Calorías (opcional)').fill(kcal)
+  await hoja.getByRole('button', { name: 'Planear', exact: true }).click()
+  await expect(hoja).toBeHidden()
+  await expect(enLaSemana(page, nombre)).toBeVisible()
+}
+
+interface DatosDelEvento {
+  tipo: string
+  nombre?: string
+  criterios?: string[]
+}
+
+/** Llena y guarda el formulario que está abierto. Termina en la pantalla del evento. */
+export async function completarEvento(page: Page, { tipo, nombre, criterios }: DatosDelEvento) {
+  await expect(titulo(page, 'Evento nuevo')).toBeVisible()
+  await page.getByRole('radio', { name: tipo }).click()
+  if (nombre) await page.getByLabel('Nombre (opcional)').fill(nombre)
+  for (const criterio of criterios ?? []) {
+    await page.getByLabel('Criterio (opcional)').fill(criterio)
+    await page.getByRole('button', { name: 'Agregar', exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Guardar evento' }).click()
+  await expect(titulo(page, nombre ?? tipo)).toBeVisible()
+}
+
+export async function expectSinDesborde(page: Page) {
+  const sobra = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  await expect.poll(sobra).toBeLessThanOrEqual(0)
+}
+
+/** En Ajustes → IA. La clave se la guarda la function de verdad: hace falta `servirFunctionsDeIA`. */
+export async function cargarClave(page: Page, proveedor: string, clave: string) {
+  await page
+    .getByRole('button', { name: `la clave de ${proveedor}` })
+    .first()
+    .click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Clave', { exact: true }).fill(clave)
+  await dialogo.getByRole('button', { name: 'Guardar clave' }).click()
+}
+
+export async function agregarModelo(page: Page, proveedor: string, modelo: string, nombre = '') {
+  await page.getByRole('button', { name: 'Agregar modelo' }).click()
+  const dialogo = page.getByRole('dialog')
+  const lista = dialogo.getByRole('combobox', { name: 'Proveedor' })
+  if ((await lista.textContent()) !== proveedor) {
+    await lista.click()
+    await page.getByRole('option', { name: proveedor }).click()
+  }
+  await dialogo.getByLabel('Id del modelo').fill(modelo)
+  if (nombre) await dialogo.getByLabel('Nombre (opcional)').fill(nombre)
+  await dialogo.getByRole('button', { name: 'Agregar', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByRole('radio', { name: nombre || modelo })).toBeVisible()
+}
+
+/** Una clave y un modelo de Claude, que queda elegido. Termina en esa pantalla. */
+export async function configurarIA(page: Page) {
+  await page.goto('/ajustes/ia')
+  await cargarClave(page, 'Claude', CLAVE_DE_MENTIRA)
+  await expect(page.getByText(`Termina en ${CLAVE_DE_MENTIRA.slice(-4)}`)).toBeVisible()
+  await agregarModelo(page, 'Claude', MODELO)
+  await expect(page.getByRole('radio', { name: MODELO })).toBeChecked()
+}
+
 /** Una fila propia, por lo menos, en cada tabla. Termina en Ajustes. */
 export async function cargarDeTodo(page: Page) {
+  await servirFunctionsDeIA(page)
+  await configurarIA(page)
   await crearHabitual(page, 'Arroz con lentejas')
   await crearAlimento(page, 'Budín casero')
   await irA(page, 'Hoy')
@@ -88,6 +187,10 @@ export async function cargarDeTodo(page: Page) {
   await page.getByLabel('Notas').fill('Una nota mía.')
   await page.getByRole('switch', { name: 'Día completo' }).click()
   await expect(page.getByText('Guardado', { exact: true })).toHaveCount(3)
+  await irA(page, 'Semana')
+  await planearAOjo(page, 'Sopa planeada', '180')
+  await page.goto('/eventos/nuevo')
+  await completarEvento(page, { tipo: 'Reunión', criterios: ['liviano'] })
   await page.goto('/ajustes/objetivos')
   await page.getByLabel(/^Fibra/).fill('25')
   await page.getByRole('button', { name: 'Guardar objetivos' }).click()
@@ -105,6 +208,14 @@ export async function accionDe(page: Page, nombre: string, accion: string) {
   await page.getByRole('button', { name: `Acciones de ${nombre}` }).click()
   await page.getByRole('menuitem', { name: accion }).click()
 }
+
+/** El «Deshacer» de ese aviso. Uno que se está yendo sigue un instante en la página. */
+export const deshacer = (page: Page, aviso: string | RegExp) =>
+  page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: aviso })
+    .getByRole('button', { name: 'Deshacer' })
+    .click()
 
 /** Un dato del resumen del día: «Calorías», «Proteínas»… */
 export const datoDelResumen = (page: Page, nombre: string) =>

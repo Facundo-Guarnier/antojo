@@ -17,6 +17,28 @@ Los pasos 1 a 4 se hacen a mano en paneles web.
 5. **Comprobar**: entrar con una cuenta con acceso y con otra sin acceso (tiene que ver «Sin acceso»), registrar una comida,
    exportar, y ver que la consola no muestre errores de CSP.
 
+## Secreto de la carga por texto con IA
+
+Se carga **antes** de mergear a `main` la versión que trae las edge functions. Si falta, el despliegue de la base frena sin aplicar
+nada, pero el sitio nuevo sale igual y nadie podría aceptar el consentimiento nuevo.
+
+En Supabase, `Edge Functions → Secrets`:
+
+- **`ANTOJO_CLAVE_MAESTRA_IA`**: cifra las claves de IA de cada persona. Se genera en PowerShell 7 y va directo al portapapeles, sin mostrarse:
+
+  ```powershell
+  $b = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Fill($b); [Convert]::ToBase64String($b) | Set-Clipboard
+  ```
+
+  Se pega en el panel y en el gestor de contraseñas, y en ningún otro lado: ni en un `.env`, ni en un chat, ni en GitHub. Después,
+  copiar otra cosa y, si está activado, borrarla del historial del portapapeles (`Win + V`).
+  Si se pierde o se cambia, nadie pierde datos, pero cada persona tiene que cargar sus claves de nuevo.
+
+Los sitios que pueden llamar a las functions no son un secreto: están en `supabase/functions/_shared/entorno.ts`. Si cambia el
+dominio, se cambia ahí.
+
+Las claves de los proveedores no van acá: cada persona carga la suya en Ajustes.
+
 El esquema `antojo` lo crean y lo exponen las migraciones: no hay que tocarlo a mano.
 
 ## Antes de cargar datos reales
@@ -29,6 +51,7 @@ El esquema `antojo` lo crean y lo exponen las migraciones: no hay que tocarlo a 
 
 1. PR de `dev` a `main`, con el merge autorizado por el owner. Antes, `npm run test:integracion` y `npm run test:e2e` en la PC: el CI
    no los corre, porque necesitan la base local.
-2. Esperar a que «Secretos y versión» termine: sube la versión en la rama. Mergear antes deja `main` con la versión vieja.
-3. Al mergear, GitHub aplica las migraciones y Netlify publica el sitio. Son independientes: si falla la base, el sitio nuevo sale
-   igual. Mirar que los dos terminen bien.
+2. Mergear solo con «Listo para main» en verde: sale cuando la versión ya subió en la rama y los tests, CodeQL y el plan de la
+   base terminaron bien.
+3. Al mergear, GitHub aplica las migraciones y publica las edge functions que cambiaron, y Netlify publica el sitio. GitHub y Netlify
+   son independientes: si falla la base, el sitio nuevo sale igual. Mirar que los dos terminen bien.

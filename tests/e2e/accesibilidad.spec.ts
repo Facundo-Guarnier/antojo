@@ -1,15 +1,24 @@
 import { createRequire } from 'node:module'
 import type { Page } from '@playwright/test'
+import { anota, numerosDe } from '../apoyo/functions-de-ia'
 import {
+  abrirPlanear,
   abrirRegistrar,
   agregarAlimento,
   anotarAOjo,
   ARROZ,
+  completarEvento,
+  configurarIA,
   crearHabitual,
+  diaDesdeHoy,
   empezar,
+  enLaSemana,
+  planearAOjo,
   registrado,
+  tarjetaDeHoy,
   titulo,
 } from './apoyo/pasos'
+import { servirFunctionsDeIA } from './apoyo/ia'
 import { expect, test } from './apoyo/prueba'
 
 /** `axe-core` ya viene con `eslint-plugin-jsx-a11y`. */
@@ -79,6 +88,28 @@ for (const modo of ['light', 'dark'] as const) {
     await agregarAlimento(page, 'arroz', ARROZ)
     await revisar(page, 'registrar alimentos')
 
+    await page.goto('/semana')
+    await planearAOjo(page, 'Sopa planeada', '180')
+    await revisar(page, 'semana')
+    const planear = await abrirPlanear(page)
+    await expect(planear.getByText('Arroz con lentejas')).toBeVisible()
+    await revisar(page, 'planear')
+    await page.keyboard.press('Escape')
+    await expect(planear).toBeHidden()
+    await page.getByRole('button', { name: 'Acciones de Sopa planeada' }).click()
+    await page.getByRole('menuitem', { name: 'Copiar a otro día' }).click()
+    await expect(page.getByRole('dialog', { name: /^Copiar/ })).toBeVisible()
+    await revisar(page, 'copiar')
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Comí esto: Sopa planeada' })).toBeVisible()
+    await revisar(page, 'hoy con algo planeado')
+    await page.goto(`/eventos/nuevo?dia=${diaDesdeHoy(-1)}`)
+    await revisar(page, 'evento nuevo')
+    await completarEvento(page, { tipo: 'Cita', nombre: 'Salida', criterios: ['liviano'] })
+    await expect(page.getByRole('radiogroup', { name: 'Energía' })).toBeVisible()
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
+    await revisar(page, 'evento')
+
     for (const [ruta, nombre] of [
       ['/comidas?pestana=alimentos', 'Comidas'],
       ['/comidas/nueva', 'Comida nueva'],
@@ -93,10 +124,44 @@ for (const modo of ['light', 'dark'] as const) {
   })
 }
 
-test('registrar, corregir y borrar solo con el teclado', async ({ page, cuenta, isMobile }) => {
-  const foco = page.locator(':focus')
-  /** Va con el teclado hasta el control: si no se llega, falla. */
-  async function llegarA(rol: Parameters<Page['getByRole']>[0], nombre: string, tecla = 'Tab') {
+for (const modo of ['light', 'dark'] as const) {
+  test(`la carga por texto no tiene violaciones de accesibilidad (${modo})`, async ({
+    page,
+    cuenta,
+  }) => {
+    await page.emulateMedia({ colorScheme: modo })
+    await empezar(page, cuenta)
+    await servirFunctionsDeIA(page)
+    await page.goto('/ajustes/ia')
+    await expect(page.getByText('Sin clave')).toHaveCount(4)
+    await revisar(page, 'IA sin configurar')
+    await page.getByRole('button', { name: 'Cargar la clave de Gemini' }).click()
+    await revisar(page, 'cargar una clave')
+    await configurarIA(page)
+    await revisar(page, 'IA configurada')
+    await page.getByRole('button', { name: 'Agregar modelo' }).click()
+    await revisar(page, 'agregar un modelo')
+
+    await servirFunctionsDeIA(page, (pedido) =>
+      anota([
+        { fragmento: 'arroz', ...numerosDe(pedido, ARROZ), cantidad: 1 },
+        { fragmento: 'algo raro', cantidad: 1 },
+      ])
+    )
+    await page.goto('/')
+    const hoja = await abrirRegistrar(page, 'Escribir')
+    await hoja.getByLabel('Qué comiste').fill('arroz y algo raro')
+    await revisar(page, 'escribir')
+    await hoja.getByRole('button', { name: 'Interpretar' }).click()
+    await expect(hoja.getByRole('heading', { name: 'Esto entendimos' })).toBeVisible()
+    await revisar(page, 'lo entendido')
+  })
+}
+
+/** Va con el teclado hasta el control: si no se llega, falla. */
+const conTeclado =
+  (page: Page) =>
+  async (rol: Parameters<Page['getByRole']>[0], nombre: string, tecla = 'Tab') => {
     const destino = page.getByRole(rol, { name: nombre, exact: true }).first()
     await expect(destino).toBeVisible()
     for (let i = 0; i < 40; i++) {
@@ -105,6 +170,47 @@ test('registrar, corregir y borrar solo con el teclado', async ({ page, cuenta, 
     }
     throw new Error(`Con ${tecla} no se llega a «${nombre}»`)
   }
+
+test('planear, mover y confirmar solo con el teclado', async ({ page, cuenta }) => {
+  const foco = page.locator(':focus')
+  const llegarA = conTeclado(page)
+  await empezar(page, cuenta)
+  await page.goto('/semana')
+  const agregar = tarjetaDeHoy(page).getByRole('button', { name: /^Agregar/ })
+  await agregar.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: /^Planear/ })).toBeVisible()
+  await llegarA('tab', 'Habituales')
+  await page.keyboard.press('ArrowRight')
+  await llegarA('textbox', 'Qué comida')
+  await page.keyboard.type('Sopa')
+  await page.keyboard.press('Enter')
+  await expect(enLaSemana(page, 'Sopa')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(agregar).toBeFocused()
+
+  await llegarA('button', 'Acciones de Sopa', 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Editar' })).toBeFocused()
+  await page.keyboard.type('mov')
+  await expect(page.getByRole('menuitem', { name: 'Mover' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: /^Mover/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(foco).toHaveAttribute('aria-label', 'Acciones de Sopa')
+
+  await page.goto('/')
+  await llegarA('button', 'Comí esto: Sopa')
+  await page.keyboard.press('Enter')
+  await expect(registrado(page, 'Sopa')).toHaveCount(1)
+  // El botón se fue con la planeada: el foco no vuelve al principio de la página.
+  await expect(page.locator('body')).not.toBeFocused()
+})
+
+test('registrar, corregir y borrar solo con el teclado', async ({ page, cuenta, isMobile }) => {
+  const foco = page.locator(':focus')
+  const llegarA = conTeclado(page)
 
   await page.goto('/entrar')
   await llegarA('textbox', 'Email')

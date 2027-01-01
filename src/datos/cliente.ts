@@ -17,6 +17,7 @@ const CON_NOMBRE = [
   'items_invalidos',
   'ingredientes_invalidos',
   'alimento_no_disponible',
+  'plan_no_disponible',
   'no_existe',
 ] as const
 

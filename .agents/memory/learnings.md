@@ -11,3 +11,8 @@
 - [2026-12-26] Vitest falla entero si el cwd tiene la unidad en minúscula (`d:\`) → `cd D:/` antes.
 - [2026-12-26] Reemplazar algo guardado con dos pedidos (crear + borrar) duplica si se corta → una RPC todo o nada (`reemplazar_registro`).
 - [2026-12-26] Sesión central: el pase renovado puede ser de OTRA cuenta → `obtenerToken` tira error; si no, el pedido en curso guarda datos de A en B.
+- [2026-12-28] react-query 5: `refetch()` de una consulta sin datos vuelve a `pending` y borra el error → el aviso con «Reintentar» se desmonta y pierde el foco. Usar `useFalloConReintento`.
+- [2026-12-28] El plan trae anidados comida y alimentos → toda escritura en `alimentos` o `comidas` invalida también `claves.plan`.
+- [2026-12-28] `verificar:stories` mira el 61000 por defecto → acá `LADLE_URL=http://localhost:61004`.
+- [2026-12-28] Una mutación de react-query guarda sus variables en la caché → un secreto nunca va por `useMutation` (`useGuardarClaveIA` es una función async).
+- [2026-12-28] La base compartida solo publica las functions de guarnold-id → E2E e integración corren las de Antojo en el proceso de la prueba con `tests/apoyo/functions-de-ia.ts`, contra la base real y con el proveedor simulado.

@@ -22,7 +22,7 @@ const PANTALLAS: RouteObject[] = [
 ]
 const PREFERENCIAS = {
   ocultar_numeros: false,
-  consentimiento_version: 1,
+  consentimiento_version: 2,
   consentimiento_en: '2026-03-10T12:00:00Z',
 }
 const COMIDAS_CARGADAS: [QueryKey, unknown] = [claves.comidas('u1'), COMIDAS]
