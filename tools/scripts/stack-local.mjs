@@ -151,7 +151,8 @@ export function leerCacheSupa(archivo = join(tmpdir(), 'supa-host.txt')) {
   // La fecha y el contenido salen del mismo archivo abierto: por ruta, podría cambiar en el medio.
   let fd
   try {
-    fd = openSync(archivo, 'r')
+    // El modo no cambia nada al leer: es lo que CodeQL pide para un archivo de la carpeta temporal.
+    fd = openSync(archivo, 'r', 0o600)
     const horas = (Date.now() - fstatSync(fd).mtimeMs) / 3_600_000
     if (horas < 0 || horas >= HORAS_CACHE_SUPA) return null
     return readFileSync(fd, 'utf8').trim()
