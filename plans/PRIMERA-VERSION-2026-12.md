@@ -84,3 +84,5 @@ lectura de datos de GuarNote.
   persona, con cualquier cantidad corregible; lo cocido se pasa a crudo con una equivalencia por alimento, y sin dato se avisa que
   el peso es cocido; sin señal la app abre y deja usar la lista, y en el dispositivo se guarda solo la lista. Etapa 3 programada y
   en `dev`, pendiente de pasar a `main` y de uso real.
+- 2027-01-02 — Etapa 3 en `main` (PR #5) y sus dos migraciones en producción. El owner decidió que la lista descuente de lo comprado lo
+  ya usado (#2027-1146), y que el progreso corporal (peso, medidas, grasa y músculo; sin fotos) vaya antes que la etapa 4 (#2027-1140).

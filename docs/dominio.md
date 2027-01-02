@@ -1,8 +1,6 @@
 # Dominio y modelo de datos
 
-Las etapas 1 y 2, con la carga por texto con IA, están en las migraciones del esquema `antojo`. La etapa 3 (recetas,
-tandas y lista de compras) está en desarrollo y todavía no pasó a `main`: su base son los borradores `antojo_cocina.sql` y
-`catalogo_compras.sql` de `supabase/migrations-draft/`.
+Las etapas 1 a 3, con la carga por texto con IA, están en las migraciones del esquema `antojo`.
 
 ## Conceptos
 

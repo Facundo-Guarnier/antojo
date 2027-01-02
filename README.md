@@ -2,16 +2,16 @@
 
 App para planificar qué comer, registrar lo que comiste con un toque y ver cómo te cayó. El foco es el bienestar: las calorías están, pero no mandan.
 
-> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funcionan en local el plan semanal, el registro, los eventos, los objetivos y el cierre del día. Las recetas, las tandas y la lista de compras están en desarrollo, todavía sin pasar a `main`. La carga por texto está hecha y probada con un proveedor de IA simulado, pero no anda con `npm run dev`: la base local compartida no publica las edge functions de Antojo. Lo demás está planificado.
+> **Estado: en desarrollo, sin publicar.** Todavía no hay un sitio para usarla. Funcionan en local el plan semanal, el registro, los eventos, los objetivos, el cierre del día, las recetas con sus sobras y la lista de compras. La carga por texto está hecha y probada con un proveedor de IA simulado, pero no anda con `npm run dev`: la base local compartida no publica las edge functions de Antojo. Lo demás está planificado.
 
 ## Qué hace hoy
 
 - **Hoy**: registrar una comida habitual en dos toques, buscar alimentos o estimar rápido lo que comiste afuera. Calorías y macros contra tu objetivo, y se pueden ocultar.
 - **Carga por texto**, opcional: escribir «dos empanadas y una cerveza», corregir lo que se entendió y recién ahí registrar. Usa tu propia clave de OpenRouter, Gemini, Claude o Grok. La IA solo reconoce los alimentos: los valores salen siempre del catálogo.
 - **Semana**: planear cada comida, copiar la semana anterior y confirmar desde Hoy con «Comí esto», «Comí otra cosa» o «Lo salteé».
-- **Cocina** (en desarrollo): recetas con sus porciones, «Cociné esto» para dejar sobras en la heladera, y planearlas o registrarlas con un toque.
-- **Compras** (en desarrollo): la lista sale de lo planeado, con lo cocido pasado a crudo cuando hay dato. Se tacha y se le agrega sin conexión, y se sube al volver.
-- **Instalable** (en desarrollo): se puede agregar a la pantalla de inicio del teléfono.
+- **Cocina**: recetas con sus porciones, «Cociné esto» para dejar sobras en la heladera, y planearlas o registrarlas con un toque.
+- **Compras**: la lista sale de lo planeado, con lo cocido pasado a crudo cuando hay dato. Se tacha y se le agrega sin conexión, y se sube al volver.
+- **Instalable**: se puede agregar a la pantalla de inicio del teléfono.
 - **Eventos**: antes de una cita, un entrenamiento o un día exigente, tus criterios y sugerencias con su fuente; después, un «¿cómo salió?» opcional. Fuera del evento solo se ve una marca neutra.
 - **Cierre del día**: energía, digestión, deseo, sueño y notas. Todo opcional.
 - **Comidas**: tus comidas habituales, tus recetas y tus alimentos, además de un catálogo de 326. Lo revisó una IA, no una persona, y 15 siguen en duda: [cómo se armó](docs/catalogo.md).

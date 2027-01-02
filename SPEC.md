@@ -19,7 +19,7 @@ Planificar comidas, cocinar & comprar lo planeado, registrar lo comido con un to
 ## §I INTERFACES
 - Sesión: Guarnold ID (`id.guarnold.com.ar`), acceso `plataforma.has_app_access('antojo')`.
 - BD: esquema `antojo` en Guarnold Main. Tablas, permisos & RPC: `docs/dominio.md`.
-- Etapa 3 (en desarrollo, sin pasar a `main`): tablas `tandas`, `tanda_items`, `listas` & `lista_items`; RPC `cocinar` & `armar_lista`; errores `comida_no_disponible` | `tanda_no_disponible` | `sin_porciones` | `porciones_invalidas` | `app_desactualizada`.
+- Etapa 3: tablas `tandas`, `tanda_items`, `listas` & `lista_items`; RPC `cocinar` & `armar_lista`; errores `comida_no_disponible` | `tanda_no_disponible` | `sin_porciones` | `porciones_invalidas` | `app_desactualizada`.
 - Web instalable: `public/manifest.webmanifest` & `public/sw.js`.
 - Escritura de lo comido: alta → RPC `registrar_comida`; cambiar ítems, calorías | nombre de una estimación → `reemplazar_registro`; nombre, momento, hora | tamaño → update de `registros`; borrar uno → delete.
 - Habituales & recetas: RPC `guardar_comida`. Borrado total: `borrar_mis_datos`.
