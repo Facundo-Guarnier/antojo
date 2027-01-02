@@ -55,6 +55,10 @@ export function SeccionPrivacidad() {
       }
     >
       <PuntosDePrivacidad />
+      <p className="mt-3 text-m3-body-md text-on-surface-variant">
+        Tu lista de compras se guarda también en este dispositivo, para usarla sin señal. Se borra
+        al cerrar la sesión.
+      </p>
       {dialogo}
     </CardSeccion>
   )

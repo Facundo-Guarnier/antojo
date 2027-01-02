@@ -86,6 +86,7 @@ describe('de una planeada', () => {
       momento: 'cena',
       nombre: original.nombre,
       comida_id: null,
+      porciones: 1,
       tamano: null,
       kcal: 300,
     })

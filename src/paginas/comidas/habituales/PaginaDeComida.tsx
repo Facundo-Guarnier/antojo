@@ -1,23 +1,55 @@
 import { CookingPot } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { EstadoVacio } from '@/components/estado-vacio'
 import { PaginaAntojo } from '@/components/shell/PaginaAntojo'
 import { Button } from '@/components/ui/button'
 import { useAlimentos } from '@/datos/alimentos'
-import { useComidas } from '@/datos/comidas'
+import { esReceta, useComidas } from '@/datos/comidas'
 import { PARA_EDITAR, useAlDia } from '@/datos/paraEditar'
 import { Carga } from '@/paginas/comidas/Carga'
 import { FormularioDeComida } from '@/paginas/comidas/habituales/FormularioDeComida'
+import { LISTA } from '@/paginas/comidas/recetas/listas'
+import { PantallaDeReceta } from '@/paginas/comidas/recetas/PantallaDeReceta'
 
-const VOLVER = { a: '/comidas', etiqueta: 'Volver a las comidas' }
+const VOLVER = { a: LISTA.habitual, etiqueta: 'Volver a las comidas' }
+const VOLVER_A_LAS_RECETAS = { a: LISTA.receta, etiqueta: 'Volver a las recetas' }
 
-/** Crear una comida habitual o editar una. */
+/** Crear una habitual o una receta, editarlas, o ver una receta. */
 export default function PaginaDeComida() {
   const { id } = useParams()
-  const titulo = id ? 'Editar comida' : 'Comida nueva'
+  const [parametros] = useSearchParams()
+  if (id) return <UnaComida key={id} id={id} editar={parametros.get('editar') === '1'} />
+  const receta = parametros.get('tipo') === 'receta'
+  const titulo = receta ? 'Receta nueva' : 'Comida nueva'
   return (
-    <PaginaAntojo title={titulo} tituloDeLaPestana={titulo} ancho="lectura" volver={VOLVER}>
-      {id ? <Editar id={id} /> : <FormularioDeComida alimentos={[]} />}
+    <PaginaAntojo
+      title={titulo}
+      tituloDeLaPestana={titulo}
+      ancho="lectura"
+      volver={receta ? VOLVER_A_LAS_RECETAS : VOLVER}
+    >
+      <FormularioDeComida key={titulo} tipo={receta ? 'receta' : 'habitual'} alimentos={[]} />
+    </PaginaAntojo>
+  )
+}
+
+/** Una receta se abre para leerla; una habitual, derecho en el formulario. */
+function UnaComida({ id, editar }: { id: string; editar: boolean }) {
+  const consulta = useComidas()
+  const comida = consulta.data?.find((c) => c.id === id)
+  const receta = comida !== undefined && esReceta(comida)
+  if (receta && !editar) return <PantallaDeReceta receta={comida} />
+  const titulo = receta ? 'Editar receta' : comida ? 'Editar comida' : 'Comida'
+  return (
+    <PaginaAntojo
+      title={titulo}
+      tituloDeLaPestana={titulo}
+      ancho="lectura"
+      volver={receta ? { a: `/comidas/${id}`, etiqueta: 'Volver a la receta' } : VOLVER}
+    >
+      <Carga consulta={consulta} siFalla="No pudimos traer la comida">
+        {() => (comida ? <Editar id={id} /> : <ComidaQueNoEsta />)}
+      </Carga>
     </PaginaAntojo>
   )
 }

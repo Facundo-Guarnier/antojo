@@ -1,98 +1,71 @@
-import { Plus, Utensils } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { Utensils } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { EsqueletoLista } from '@/components/esqueleto-lista'
 import { EstadoVacio } from '@/components/estado-vacio'
 import { Button } from '@/components/ui/button'
-import { cardVariants } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/circular-progress'
-import { ListItem } from '@/components/ui/list-item'
 import { normalizar } from '@/datos/alimentos'
-import { useComidas, type Comida } from '@/datos/comidas'
+import { esReceta, useComidas, type Comida } from '@/datos/comidas'
 import { useRecientes, type Momento, type Registro } from '@/datos/registros'
-import { cn } from '@/lib/utils'
+import { useTandas, type Tanda } from '@/datos/tandas'
+import { ConsultaDeTandas } from '@/paginas/cocina/ConsultaDeTandas'
+import { ElegirSobra } from '@/paginas/cocina/ElegirSobra'
 import { Consulta } from '@/paginas/hoy/Consulta'
 import { describirComida, describirRegistro } from '@/paginas/hoy/describirRegistro'
+import { Opciones } from '@/paginas/hoy/Opciones'
 import { ETIQUETA_DEL_MOMENTO } from '@/paginas/comidas/momentos'
-
-interface Opcion {
-  id: string
-  nombre: string
-  detalle: string
-  elegir: () => void
-}
-
-function Opciones({
-  titulo,
-  opciones,
-  guardando,
-  enfocar,
-}: {
-  titulo: string
-  opciones: Opcion[]
-  guardando: string | null
-  /** El id de la que recibe el foco al aparecer. */
-  enfocar?: string
-}) {
-  const recibirElFoco = useCallback((opcion: HTMLElement | null) => opcion?.focus(), [])
-  if (opciones.length === 0) return null
-  return (
-    <section aria-label={titulo}>
-      <h3 className="mb-2 text-m3-title-sm">{titulo}</h3>
-      <ul
-        className={cn(
-          cardVariants({ variant: 'tonal' }),
-          'divide-y divide-outline-variant overflow-hidden'
-        )}
-      >
-        {opciones.map(({ id, nombre, detalle, elegir }) => (
-          <li key={id}>
-            <ListItem
-              ref={id === enfocar ? recibirElFoco : undefined}
-              className="focus-visible:ring-inset"
-              headline={<span className="block wrap-break-word whitespace-normal">{nombre}</span>}
-              supporting={detalle}
-              aria-disabled={guardando !== null}
-              aria-busy={guardando === id}
-              trailing={
-                guardando === id ? <Spinner /> : <Plus className="size-5" aria-hidden="true" />
-              }
-              onClick={elegir}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
 
 interface Props {
   momento: Momento
+  hoy: string
   /** El id de lo que se está registrando. */
   guardando: string | null
-  onHabitual: (comida: Comida) => void
+  /** Una habitual, o una porción de una receta. */
+  onComida: (comida: Comida) => void
+  onSobra: (tanda: Tanda, porciones: number) => void
   onReciente: (registro: Registro) => void
   onArmar: () => void
 }
 
-/** Habituales y recientes del momento: un toque y queda registrado. */
-export function LoDeSiempre({ momento, guardando, onHabitual, onReciente, onArmar }: Props) {
+/** Lo que hay en la heladera, habituales, recetas y recientes del momento: un toque y queda registrado. */
+export function LoDeSiempre({
+  momento,
+  hoy,
+  guardando,
+  onComida,
+  onSobra,
+  onReciente,
+  onArmar,
+}: Props) {
+  const lista = useRef<HTMLDivElement>(null)
+  const tandas = useTandas()
   const comidas = useComidas()
   const recientes = useRecientes(momento)
   /** Tocar «Ver las de otros momentos» lo hace desaparecer: el foco sigue en la primera que se sumó. */
   const [primeraDeOtras, setPrimeraDeOtras] = useState<string>()
   const todas = primeraDeOtras !== undefined
 
+  const sueltas = (comidas.data ?? []).filter((c) => !esReceta(c))
+  const deOtroMomento = (c: Comida) => c.momento !== null && c.momento !== momento
   const delMomento = [
-    ...(comidas.data ?? []).filter((c) => c.momento === momento),
-    ...(comidas.data ?? []).filter((c) => c.momento === null),
+    ...sueltas.filter((c) => c.momento === momento),
+    ...sueltas.filter((c) => c.momento === null),
   ]
-  const otras = (comidas.data ?? []).filter((c) => c.momento !== null && c.momento !== momento)
+  const otras = sueltas.filter(deOtroMomento)
+  const todasLasRecetas = (comidas.data ?? []).filter(esReceta)
+  const recetas = [
+    ...todasLasRecetas.filter((c) => !deOtroMomento(c)),
+    ...todasLasRecetas.filter(deOtroMomento),
+  ]
   const habituales = todas ? [...delMomento, ...otras] : delMomento
-  // Una habitual recién comida ya está arriba.
+  // Una habitual recién comida ya está arriba, y lo que queda de una tanda también.
   const yaEsta = (r: Registro) =>
-    habituales.some((c) => c.id === r.comida_id && normalizar(c.nombre) === normalizar(r.nombre))
+    (tandas.data ?? []).some((t) => t.id === r.tanda_id) ||
+    [...habituales, ...recetas].some(
+      (c) => c.id === r.comida_id && normalizar(c.nombre) === normalizar(r.nombre)
+    )
   const nuevas = (recientes.data ?? []).filter((r) => !yaEsta(r))
-  const nadaDeNada = comidas.data?.length === 0 && recientes.data?.length === 0
+  const nadaDeNada =
+    comidas.data?.length === 0 && recientes.data?.length === 0 && tandas.data?.length === 0
 
   const enElMomento = ETIQUETA_DEL_MOMENTO[momento].toLowerCase()
 
@@ -113,7 +86,18 @@ export function LoDeSiempre({ momento, guardando, onHabitual, onReciente, onArma
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      ref={lista}
+      role="group"
+      aria-label="Lo de siempre"
+      tabIndex={-1}
+      className="flex flex-col gap-6 focus-visible:outline-hidden"
+    >
+      <ConsultaDeTandas destino={() => lista.current}>
+        {(todasLasTandas) => (
+          <ElegirSobra tandas={todasLasTandas} hoy={hoy} guardando={guardando} onSobra={onSobra} />
+        )}
+      </ConsultaDeTandas>
       <Consulta
         consulta={comidas}
         siFalla="No pudimos traer tus comidas habituales"
@@ -129,18 +113,30 @@ export function LoDeSiempre({ momento, guardando, onHabitual, onReciente, onArma
                 id: c.id,
                 nombre: c.nombre,
                 detalle: describirComida(c),
-                elegir: () => onHabitual(c),
+                elegir: () => onComida(c),
               }))}
             />
             {!todas && otras.length > 0 ? (
               <Button
                 variant="text"
-                className="self-start"
+                size="lg"
+                multilinea
+                className="self-start px-4"
                 onClick={() => setPrimeraDeOtras(otras[0].id)}
               >
                 Ver las habituales de otros momentos ({otras.length})
               </Button>
             ) : null}
+            <Opciones
+              titulo="Recetas: una porción"
+              guardando={guardando}
+              opciones={recetas.map((c) => ({
+                id: c.id,
+                nombre: c.nombre,
+                detalle: describirComida(c),
+                elegir: () => onComida(c),
+              }))}
+            />
           </>
         )}
       </Consulta>

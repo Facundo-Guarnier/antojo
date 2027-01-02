@@ -5,7 +5,7 @@
 > Símbolos: → becomes · ∀ todo · ∃ existe · ! debe · ? opcional · ⊥ nunca/prohibido · ∈/∉ in/not in · ≤/≥ · & y · | o · § sección.
 
 ## §G GOAL
-Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones coincide. Alcance: `plans/PRIMERA-VERSION-2026-12.md`.
+Planificar comidas, cocinar & comprar lo planeado, registrar lo comido con un toque y ver con qué sensaciones coincide. Alcance: `plans/PRIMERA-VERSION-2026-12.md`.
 
 ## §C CONSTRAINTS
 - Stack: React 19 + Vite + Tailwind 4 + registro de UI del hub (shadcn/Radix, lucide) + Supabase. Tema: `docs/diseno.md`.
@@ -19,8 +19,10 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 ## §I INTERFACES
 - Sesión: Guarnold ID (`id.guarnold.com.ar`), acceso `plataforma.has_app_access('antojo')`.
 - BD: esquema `antojo` en Guarnold Main. Tablas, permisos & RPC: `docs/dominio.md`.
+- Etapa 3 (en desarrollo, sin pasar a `main`): tablas `tandas`, `tanda_items`, `listas` & `lista_items`; RPC `cocinar` & `armar_lista`; errores `comida_no_disponible` | `tanda_no_disponible` | `sin_porciones` | `porciones_invalidas` | `app_desactualizada`.
+- Web instalable: `public/manifest.webmanifest` & `public/sw.js`.
 - Escritura de lo comido: alta → RPC `registrar_comida`; cambiar ítems, calorías | nombre de una estimación → `reemplazar_registro`; nombre, momento, hora | tamaño → update de `registros`; borrar uno → delete.
-- Comidas habituales: RPC `guardar_comida`. Borrado total: `borrar_mis_datos`.
+- Habituales & recetas: RPC `guardar_comida`. Borrado total: `borrar_mis_datos`.
 - IA: tablas `claves_ia` & `modelos_ia`, RPC `elegir_modelo_ia`. Edge functions `guardar-clave-ia` | `probar-modelo-ia` | `interpretar-comida`. Campos, límites & errores: `docs/dominio.md`.
 - Secreto de las functions: `ANTOJO_CLAVE_MAESTRA_IA` (`docs/publicacion.md`). Orígenes permitidos: en el código, `supabase/functions/_shared/entorno.ts`.
 - Sin lectura de datos de GuarNote.
@@ -48,3 +50,11 @@ Planificar comidas, registrar lo comido con un toque y ver con qué sensaciones 
 - V20: `VERSION_DEL_CONSENTIMIENTO` = `consentimiento_version_vigente()`: suben juntas.
 - V21: pedido de interpretar lleva `modelo_id` del modelo en pantalla. ⊥ otro proveedor en silencio.
 - V22: lo que la IA mandó & no entra|llegó cortado → aviso | error. ⊥ pérdida callada de ítems.
+- V23: porción = ingredientes / (`rinde` ?? 1). `rinde` → receta.
+- V24: tanda guarda copia de sus ingredientes & nutrientes. «Quedan» se calcula, ⊥ se guarda. La base ⊥ deja registrar más porciones que las que hay. Reservadas se muestran & ⊥ bloquean.
+- V25: registro de una tanda → ítems puestos por la base.
+- V26: lista: receta planeada → comprada entera. Rearmar ⊥ pierde a mano, ni tachado si los días se pisan; quitado & corregido valen mientras el plan lo pida. Solo `nueva` empieza de cero.
+- V27: cocido sin equivalencia → «peso ya cocido», ⊥ factor inventado. `compra_*` solo en el catálogo común.
+- V28: en el dispositivo se guarda solo la lista & sus cambios sin subir. Cerrar sesión | otra cuenta | retirar consentimiento | borrar todo → se borra. Sesión vencida → ⊥ se muestra.
+- V29: cambio de lista sin conexión: idempotente, en orden & solo con su cuenta.
+- V30: service worker ⊥ guarda respuestas de otro origen (base, sesión). Versión nueva → aplica cuando la persona toca «Actualizar».

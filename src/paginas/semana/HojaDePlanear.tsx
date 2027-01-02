@@ -48,6 +48,7 @@ export function HojaDePlanear({
       (dia === hoy ? momentoPropuesto(horaEnZona(new Date(), zonaDelDispositivo())) : 'almuerzo')
   )
   const [estimacion, setEstimacion] = useState(ESTIMACION_VACIA)
+  const [porciones, setPorciones] = useState('1')
   const [dialogo, confirmar] = useConfirmar()
   const { guardando, error, setError, guardar, yaSeMando, alCerrar } = useGuardadoDeHoja()
   const planear = usePlanearConDeshacer()
@@ -114,8 +115,16 @@ export function HojaDePlanear({
           onSinError={() => setError(null)}
           estimacion={estimacion}
           onEstimacion={setEstimacion}
+          textoDePorciones={porciones}
+          onTextoDePorciones={setPorciones}
           accion={{ quieta: 'Planear', ocupada: 'Planeando…' }}
           onHabitual={({ id, nombre }) => void agregar(id, { nombre, comida_id: id })}
+          onReceta={({ id, nombre }, porciones) =>
+            void agregar(id, { nombre, comida_id: id, porciones })
+          }
+          onSobra={({ id, nombre, comida_id }, porciones) =>
+            void agregar(id, { nombre, comida_id, tanda_id: id, porciones })
+          }
           onAOjo={(leida) => void agregar(A_OJO, leida)}
         />
         {evento_id === null ? (

@@ -10,6 +10,15 @@ import App from './App'
 
 iniciarTecladoEnPantalla()
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Después de cargar: bajar lo de sin conexión no le tiene que sacar ancho de banda a lo que se está abriendo.
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .catch((error: unknown) => reportarError(error, { donde: 'service worker' }))
+  })
+}
+
 createRoot(document.getElementById('root')!, {
   // React escribe el error entero en la consola, con el mensaje: puede traer un dato de la persona. En desarrollo se
   // deja; publicado, lo que atrapa un `ErrorBoundary` ya sale por `reportarError`.

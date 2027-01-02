@@ -2,8 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { normalizar } from '@/datos/alimentos'
 import { claves } from '@/datos/claves'
-import { base, errorPropio, exigir, exigirAlguna, traerTodo, type Fila } from '@/datos/cliente'
-import type { Comida } from '@/datos/comidas'
+import {
+  base,
+  ErrorDeDatos,
+  errorPropio,
+  exigir,
+  exigirAlguna,
+  traerTodo,
+  type Fila,
+} from '@/datos/cliente'
+import { escalar, parteDe, type Comida } from '@/datos/comidas'
 import { useCuenta, useEscritura, useIntentos, type Intento } from '@/datos/escritura'
 import { zonaDelDispositivo } from '@/lib/dia'
 import { parsearInstante } from '@/lib/fechas'
@@ -22,7 +30,7 @@ export type ItemRegistrado = Pick<
 
 export type Registro = Pick<
   Fila<'registros'>,
-  'id' | 'comido_en' | 'zona' | 'dia' | 'nombre' | 'comida_id'
+  'id' | 'comido_en' | 'zona' | 'dia' | 'nombre' | 'comida_id' | 'tanda_id' | 'tanda_porciones'
 > & {
   momento: Momento
   tipo: 'detallado' | 'estimacion'
@@ -31,7 +39,7 @@ export type Registro = Pick<
 }
 
 const COLUMNAS =
-  'id, comido_en, zona, dia, nombre, comida_id, momento, tipo, tamano, items:registro_items(id, alimento_id, nombre, cantidad, porcion_nombre, gramos, orden, kcal, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, calcio_mg, hierro_mg)'
+  'id, comido_en, zona, dia, nombre, comida_id, tanda_id, tanda_porciones, momento, tipo, tamano, items:registro_items(id, alimento_id, nombre, cantidad, porcion_nombre, gramos, orden, kcal, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, calcio_mg, hierro_mg)'
 
 // ── Leer ─────────────────────────────────────────────────────────────────────
 
@@ -138,7 +146,16 @@ export interface ComidaARegistrar extends Cuando {
   nombre: string
   /** La comida habitual de la que salió. */
   comida_id?: string | null
+  tanda_id?: undefined
   items: ItemARegistrar[]
+}
+
+/** Porciones de algo ya cocinado. Los ítems los pone la base, con lo que llevó la tanda. */
+export interface PorcionARegistrar extends Cuando {
+  momento: Momento
+  nombre: string
+  tanda_id: string
+  porciones: number
 }
 
 export interface EstimacionARegistrar extends Cuando {
@@ -150,7 +167,9 @@ export interface EstimacionARegistrar extends Cuando {
 }
 
 export type EntradaDeRegistro =
-  ({ tipo: 'detallado' } & ComidaARegistrar) | ({ tipo: 'estimacion' } & EstimacionARegistrar)
+  | ({ tipo: 'detallado' } & ComidaARegistrar)
+  | ({ tipo: 'detallado' } & PorcionARegistrar)
+  | ({ tipo: 'estimacion' } & EstimacionARegistrar)
 
 export interface Registrado {
   id: string
@@ -184,18 +203,24 @@ function armarPedido(entrada: EntradaDeRegistro, intento: Intento) {
     // En una corrección no hace falta: la base conserva el que tenía.
     ...(entrada.plan_id ? { plan_id: entrada.plan_id } : {}),
   }
-  return entrada.tipo === 'estimacion'
-    ? { ...comun, tamano: entrada.tamano ?? null, kcal: entrada.kcal ?? null }
-    : {
-        ...comun,
-        comida_id: entrada.comida_id ?? null,
-        items: entrada.items.map((i) => ({
-          alimento_id: i.alimento_id,
-          gramos: i.gramos,
-          cantidad: i.cantidad ?? 1,
-          porcion_nombre: i.porcion_nombre ?? null,
-        })),
-      }
+  if (entrada.tipo === 'estimacion') {
+    return { ...comun, tamano: entrada.tamano ?? null, kcal: entrada.kcal ?? null }
+  }
+  if (entrada.tanda_id !== undefined) {
+    return { ...comun, tanda_id: entrada.tanda_id, porciones: entrada.porciones }
+  }
+  return {
+    ...comun,
+    comida_id: entrada.comida_id ?? null,
+    // La base rechaza una receta sin esto: una app abierta de antes la mandaba entera.
+    por_porcion: true,
+    items: entrada.items.map((i) => ({
+      alimento_id: i.alimento_id,
+      gramos: i.gramos,
+      cantidad: i.cantidad ?? 1,
+      porcion_nombre: i.porcion_nombre ?? null,
+    })),
+  }
 }
 
 export async function registrar(entrada: EntradaDeRegistro, intento: Intento): Promise<Registrado> {
@@ -203,8 +228,10 @@ export async function registrar(entrada: EntradaDeRegistro, intento: Intento): P
   return leerRegistrado(await exigir(base.rpc('registrar_comida', { p })))
 }
 
-/** Lo que hace falta para volver a registrar lo mismo, o para abrirlo en el formulario. Sin hora: es la de ahora. */
-export function entradaDesdeRegistro(registro: Registro): EntradaDeRegistro {
+/** Lo mismo, con los valores de hoy de cada alimento. Sin hora: es la de ahora. No descuenta de ninguna tanda. */
+export function entradaDesdeRegistro(
+  registro: Registro
+): Exclude<EntradaDeRegistro, PorcionARegistrar> {
   const { momento, nombre } = registro
   if (registro.tipo === 'estimacion') {
     const kcal = registro.items[0]?.kcal ?? null
@@ -222,27 +249,63 @@ export function entradaDesdeRegistro(registro: Registro): EntradaDeRegistro {
   return { tipo: 'detallado', momento, nombre, comida_id: registro.comida_id, items }
 }
 
-/** Una comida habitual, lista para `useRegistrarComida`. */
-export function entradaDesdeComida(comida: Comida, momento: Momento): ComidaARegistrar {
+/** Una habitual o una receta, lista para `useRegistrarComida`. */
+export function entradaDesdeComida(
+  comida: Comida,
+  momento: Momento,
+  porciones = 1
+): ComidaARegistrar {
+  const parte = parteDe(comida, porciones)
   return {
     momento,
     nombre: comida.nombre,
     comida_id: comida.id,
     items: comida.ingredientes.map((i) => ({
       alimento_id: i.alimento_id,
-      gramos: i.gramos,
-      cantidad: i.cantidad,
+      gramos: escalar(i.gramos, parte),
+      cantidad: escalar(i.cantidad, parte),
       porcion_nombre: i.porcion?.nombre ?? null,
     })),
   }
 }
 
-const invalida = (c: string) => [claves.registros(c), claves.recientes(c), claves.plan(c)]
+/** Si es por falta de porciones o porque la tanda ya no está: se puede registrar igual, sin descontar. */
+export const sinTandaQueAlcance = (error: unknown): boolean =>
+  error instanceof ErrorDeDatos &&
+  (error.motivo === 'sin_porciones' || error.motivo === 'tanda_no_disponible')
+
+/** De nuevo lo mismo. Lo que salió de una tanda descuenta de ella mientras quede; después se registra suelto. */
+export async function registrarDeNuevo(
+  registro: Registro,
+  cambios: Cuando & { momento?: Momento },
+  intento: Intento
+): Promise<Registrado> {
+  const { nombre, tanda_id, tanda_porciones } = registro
+  const momento = cambios.momento ?? registro.momento
+  if (tanda_id && tanda_porciones) {
+    const deLaTanda = { tipo: 'detallado', nombre, tanda_id, porciones: tanda_porciones } as const
+    try {
+      return await registrar({ ...deLaTanda, ...cambios, momento }, intento)
+    } catch (error) {
+      if (!sinTandaQueAlcance(error)) throw error
+    }
+  }
+  return registrar({ ...entradaDesdeRegistro(registro), ...cambios, momento }, intento)
+}
+
+/** Lo que queda viejo al registrar, corregir o borrar. Lo de una tanda cambia cuántas porciones quedan. */
+export const invalidaLoRegistrado = (c: string) => [
+  claves.registros(c),
+  claves.recientes(c),
+  claves.plan(c),
+  claves.tandas(c),
+]
+const invalida = invalidaLoRegistrado
 
 export function useRegistrarComida() {
   const conIntento = useIntentos()
   return useEscritura(
-    (comida: ComidaARegistrar) =>
+    (comida: ComidaARegistrar | PorcionARegistrar) =>
       conIntento(comida, (intento) => registrar({ ...comida, tipo: 'detallado' }, intento)),
     { invalida }
   )
@@ -276,13 +339,8 @@ export function useRepetirRegistro() {
   const conIntento = useIntentos()
   return useEscritura(
     async ({ registro, momento, comido_en, zona, plan_id, intento: propio }: Repeticion) => {
-      const escribir = (intento: Intento) => {
-        const entrada = entradaDesdeRegistro(registro)
-        return registrar(
-          { ...entrada, momento: momento ?? entrada.momento, comido_en, zona, plan_id },
-          intento
-        )
-      }
+      const escribir = (intento: Intento) =>
+        registrarDeNuevo(registro, { momento, comido_en, zona, plan_id }, intento)
       if (propio) return escribir(propio)
       return conIntento([registro.id, momento, comido_en, zona, plan_id], escribir)
     },

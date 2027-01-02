@@ -79,3 +79,8 @@ lectura de datos de GuarNote.
 - 2026-12-28 — Etapa 2 completa y probada en local, con la IA simulada: cada persona carga su propia clave (OpenRouter, Gemini, Claude o
   Grok) y elige sus modelos. Catálogo en 326 alimentos: 16 con etiqueta argentina y 15 sin revisar. El owner autorizó pasarla a `main`.
   Falta probarla con una IA real, en un teléfono y publicada.
+- 2027-01-01 — Decisiones del owner para la etapa 3: «Cociné esto» crea una tanda con sus porciones, que se planean o registran con un toque
+  y se ajustan si las comió otra persona o se tiraron; la lista compra las recetas enteras una sola vez y las habituales para una
+  persona, con cualquier cantidad corregible; lo cocido se pasa a crudo con una equivalencia por alimento, y sin dato se avisa que
+  el peso es cocido; sin señal la app abre y deja usar la lista, y en el dispositivo se guarda solo la lista. Etapa 3 programada y
+  en `dev`, pendiente de pasar a `main` y de uso real.

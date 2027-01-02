@@ -97,7 +97,12 @@ test('exportar baja un archivo con todo lo propio', async ({ page, cuenta }) => 
     formato: 1,
     alimentos: [{ nombre: 'Budín casero' }],
     porciones: [{ nombre: 'rodaja', gramos: 60 }],
-    comidas: [{ nombre: 'Arroz con lentejas' }],
+    comidas: expect.arrayContaining([
+      expect.objectContaining({ nombre: 'Arroz con lentejas', rinde: null }),
+      expect.objectContaining({ nombre: 'Guiso de arroz', rinde: 4 }),
+    ]),
+    tandas: [{ nombre: 'Guiso de arroz', porciones: 4 }],
+    lista_items: [{ nombre: 'Servilletas', cantidad: '1 paquete', origen: 'mano' }],
     objetivos: [{ fibra_g: 25 }],
     sensaciones: [{ grupo: 'energia', valor: 3 }],
     registros: [{ nombre: 'Empanadas', tipo: 'estimacion' }],

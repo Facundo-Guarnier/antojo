@@ -1,9 +1,9 @@
 import { useConfirmar } from '@/components/dialogo-confirmar'
 import { toast } from '@/components/ui/sonner'
-import { useArchivarComida, useBorrarComida, type Comida } from '@/datos/comidas'
+import { esReceta, useArchivarComida, useBorrarComida, type Comida } from '@/datos/comidas'
 import { avisarFallo } from '@/paginas/comidas/formulario/fallos'
 
-/** Archivar, recuperar y borrar una comida habitual. Cada una devuelve si se hizo. */
+/** Archivar, recuperar y borrar una habitual o una receta. Cada una devuelve si se hizo. */
 export function useAccionesDeComida() {
   const [dialogo, confirmar] = useConfirmar()
   const { mutateAsync: guardarArchivada } = useArchivarComida()
@@ -26,7 +26,7 @@ export function useAccionesDeComida() {
         action: { label: 'Deshacer', onClick: () => void archivar(comida, false) },
       })
     } else {
-      toast(`«${nombre}» volvió a tus habituales.`)
+      toast(`«${nombre}» volvió a tus ${esReceta(comida) ? 'recetas' : 'habituales'}.`)
     }
     return true
   }

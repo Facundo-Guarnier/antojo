@@ -3,8 +3,15 @@ import { useRef, useState } from 'react'
 import { toast } from '@/components/ui/sonner'
 import { claves } from '@/datos/claves'
 import { nuevoId, useCuenta, useEscritura, type Intento } from '@/datos/escritura'
-import { entradaDesdePlan, useCambiarPlan, type Planeada } from '@/datos/plan'
-import { registrar, type EntradaDeRegistro, type Momento, type Registrado } from '@/datos/registros'
+import { entradaDesdePlan, entradaSinTanda, useCambiarPlan, type Planeada } from '@/datos/plan'
+import {
+  invalidaLoRegistrado,
+  registrar,
+  sinTandaQueAlcance,
+  type EntradaDeRegistro,
+  type Momento,
+  type Registrado,
+} from '@/datos/registros'
 import { zonaDelDispositivo } from '@/lib/dia'
 import { avisar } from '@/paginas/hoy/avisos'
 import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
@@ -19,13 +26,13 @@ export function useAccionesDelPlan(avisarRegistrado: AvisarRegistrado) {
   const { mutateAsync: registrarEnLaBase } = useEscritura(
     ({ entrada, intento }: { entrada: EntradaDeRegistro; intento: Intento }) =>
       registrar(entrada, intento),
-    { invalida: (c) => [claves.registros(c), claves.recientes(c), claves.plan(c)] }
+    { invalida: invalidaLoRegistrado }
   )
   /** El candado va en la ref: dos toques seguidos llegan antes de que se vuelva a dibujar. */
   const candados = useRef(new Set<string>())
   const [ocupadas, setOcupadas] = useState<ReadonlySet<string>>(new Set())
   /** Por planeada, el que falló: la respuesta pudo perderse después de guardarlo. */
-  const fallidos = useRef(new Map<string, Intento>())
+  const fallidos = useRef(new Map<string, { intento: Intento; porciones: number }>())
 
   /**
    * Sigue ocupada hasta que llega el plan nuevo: si no, por un instante se podría responder otra vez. Si falló se suelta
@@ -57,13 +64,16 @@ export function useAccionesDelPlan(avisarRegistrado: AvisarRegistrado) {
   const yaTenia = ({ nombre }: Planeada) =>
     avisar(`«${nombre}» ya tenía un registro: quedó el que estaba.`)
 
-  function comi(planeada: Planeada) {
-    const { id, nombre, momento } = planeada
+  /** `entrada`: lo que se registra, si no es lo planeado tal cual. */
+  function comi(planeada: Planeada, entrada = entradaDesdePlan(planeada)) {
+    const { id, nombre, momento, porciones } = planeada
     const ahora = new Date()
     const fallido = fallidos.current.get(id)
+    // Con otra cantidad es otro intento: si aquel se guardó, hay que decir que quedó el que estaba.
     const intento =
-      fallido && ahora.getTime() - fallido.en.getTime() < VIGENCIA_DEL_INTENTO
-        ? fallido
+      fallido?.porciones === porciones &&
+      ahora.getTime() - fallido.intento.en.getTime() < VIGENCIA_DEL_INTENTO
+        ? fallido.intento
         : { id: nuevoId(), en: ahora }
     return deAUna(
       id,
@@ -71,7 +81,7 @@ export function useAccionesDelPlan(avisarRegistrado: AvisarRegistrado) {
         const zona = zonaDelDispositivo()
         const registrado = await registrarEnLaBase({
           entrada: {
-            ...entradaDesdePlan(planeada),
+            ...entrada,
             comido_en: horaDeConfirmar(planeada, intento.en, zona),
             zona,
           },
@@ -83,9 +93,18 @@ export function useAccionesDelPlan(avisarRegistrado: AvisarRegistrado) {
         else yaTenia(planeada)
       },
       (error) => {
-        fallidos.current.set(id, intento)
+        fallidos.current.set(id, { intento, porciones })
+        if (planeada.tanda && sinTandaQueAlcance(error)) {
+          toast.error(`«${nombre}» no se registró: ya no alcanza lo que queda en la heladera.`, {
+            action: {
+              label: 'Registrar igual',
+              onClick: () => void comi(planeada, entradaSinTanda(planeada)),
+            },
+          })
+          return
+        }
         toast.error(`No se pudo registrar «${nombre}». ${mensajeDeFallo(error)}`, {
-          action: { label: 'Reintentar', onClick: () => void comi(planeada) },
+          action: { label: 'Reintentar', onClick: () => void comi(planeada, entrada) },
         })
       }
     )

@@ -9,7 +9,8 @@ import { HojaDeCopiar } from '@/paginas/semana/HojaDeCopiar'
 import { HojaDeMover } from '@/paginas/semana/HojaDeMover'
 import { HojaDePlanear } from '@/paginas/semana/HojaDePlanear'
 import { PantallaEnElShell } from '../_mocks/pantalla'
-import { datosDeSemana, planDe } from './_ejemplos'
+import { COMIDAS, RECETA, tandaDeEjemplo, tandaPlaneada } from '../hoy/_ejemplos'
+import { datosDeSemana, planDe, planeadaDeEjemplo } from './_ejemplos'
 
 /** La semana y sus hojas. Los datos son inventados y no se guarda nada. */
 export default { title: 'Páginas / Semana' }
@@ -58,6 +59,24 @@ export const HojaPlanearSinHabituales: Story = () => (
     {...comun}
     pantallas={conHoja(<HojaDePlanear dia={HOY} origen={null} />)}
     datos={datosDeSemana(HOY, { comidas: [] })}
+  />
+)
+const DE_LA_TANDA = planeadaDeEjemplo('p-tanda', HOY, 'cena', {
+  comida: RECETA,
+  tanda: tandaPlaneada(HOY),
+  porciones: 2,
+})
+const CON_SOBRA = datosDeSemana(HOY, {
+  comidas: [...COMIDAS, RECETA],
+  tandas: [tandaDeEjemplo(HOY)],
+  plan: [DE_LA_TANDA, planeadaDeEjemplo('p-receta', HOY, 'almuerzo', { comida: RECETA })],
+})
+export const ConRecetasYSobras: Story = () => <PantallaEnElShell {...comun} datos={CON_SOBRA} />
+export const HojaCambiarUnaSobra: Story = () => (
+  <PantallaEnElShell
+    {...comun}
+    pantallas={conHoja(<HojaDeCambiar planeada={DE_LA_TANDA} origen={null} />)}
+    datos={CON_SOBRA}
   />
 )
 export const HojaCambiar: Story = () => (

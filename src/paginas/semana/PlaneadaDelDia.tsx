@@ -1,5 +1,6 @@
 import {
   CalendarArrowUp,
+  CookingPot,
   Copy,
   CopyPlus,
   EllipsisVertical,
@@ -18,12 +19,14 @@ import {
 import { IconButton } from '@/components/ui/icon-button'
 import { ListItem } from '@/components/ui/list-item'
 import { estadoDe, fueOtraCosa, type EstadoDeLaPlaneada, type Planeada } from '@/datos/plan'
+import { detallesDeCocina, recetaPorCocinar } from '@/paginas/hoy/planeadas'
 
 export interface AccionesDePlaneada {
   /** `origen` es el botón al que vuelve el foco al cerrar. */
   onEditar: (planeada: Planeada, origen: HTMLElement | null) => void
   onCopiar: (planeada: Planeada, origen: HTMLElement | null) => void
   onMover: (planeada: Planeada, origen: HTMLElement | null) => void
+  onCocinar: (planeada: Planeada, origen: HTMLElement | null) => void
   onDuplicar: (planeada: Planeada) => void
   onSaltear: (planeada: Planeada, salteada: boolean) => void
   onBorrar: (planeada: Planeada) => void
@@ -48,6 +51,7 @@ export function PlaneadaDelDia({
   onEditar,
   onCopiar,
   onMover,
+  onCocinar,
   onDuplicar,
   onSaltear,
   onBorrar,
@@ -56,7 +60,11 @@ export function PlaneadaDelDia({
   const { nombre, dia, registro, salteada } = planeada
   const estado = fueOtraCosa(planeada)
     ? `Otra cosa: ${registro?.nombre}`
-    : NOMBRE_DEL_ESTADO[estadoDe(planeada, hoy)]
+    : [
+        NOMBRE_DEL_ESTADO[estadoDe(planeada, hoy)],
+        // Lo que se comió pudo ser otra cantidad: la dice el registro.
+        ...(registro ? [] : detallesDeCocina(planeada)),
+      ].join(' · ')
 
   return (
     <li>
@@ -73,6 +81,12 @@ export function PlaneadaDelDia({
               </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {!registro && !salteada && recetaPorCocinar(planeada) ? (
+                <DropdownMenuItem onSelect={() => onCocinar(planeada, boton.current)}>
+                  <CookingPot aria-hidden="true" />
+                  Cociné esto
+                </DropdownMenuItem>
+              ) : null}
               {registro ? null : (
                 <DropdownMenuItem onSelect={() => onEditar(planeada, boton.current)}>
                   <Pencil aria-hidden="true" />

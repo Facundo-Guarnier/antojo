@@ -2,13 +2,21 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/circular-progress'
 import { estadoDe, type Planeada } from '@/datos/plan'
 import { ETIQUETA_DEL_MOMENTO } from '@/paginas/comidas/momentos'
-import { describirPlaneada, kcalDeLaPlaneada } from '@/paginas/hoy/planeadas'
+import {
+  describirPlaneada,
+  detallesDeCocina,
+  kcalDeLaPlaneada,
+  recetaPorCocinar,
+  tienePorciones,
+} from '@/paginas/hoy/planeadas'
 
 export interface AccionesDePlaneada {
   onComi: (planeada: Planeada) => void
   /** `origen` es el botón al que vuelve el foco al cerrar la hoja. */
+  onOtraCantidad: (planeada: Planeada, origen: HTMLElement) => void
   onOtraCosa: (planeada: Planeada, origen: HTMLElement) => void
   onSaltee: (planeada: Planeada) => void
+  onCocinar: (planeada: Planeada, origen: HTMLElement) => void
 }
 
 interface Props extends AccionesDePlaneada {
@@ -18,20 +26,23 @@ interface Props extends AccionesDePlaneada {
   ocupada: boolean
 }
 
-/** Una comida planeada sin resolver, con sus tres respuestas. Es un `<li>`. */
+/** Una comida planeada sin resolver, con sus respuestas. Es un `<li>`. */
 export function PlaneadaDelDia({
   planeada,
   hoy,
   ocultarNumeros,
   ocupada,
   onComi,
+  onOtraCantidad,
   onOtraCosa,
   onSaltee,
+  onCocinar,
 }: Props) {
   const { nombre, momento } = planeada
   const pie = [
     ETIQUETA_DEL_MOMENTO[momento],
     estadoDe(planeada, hoy) === 'sin-registrar' ? 'sin registrar' : null,
+    ...detallesDeCocina(planeada),
     ocultarNumeros ? null : kcalDeLaPlaneada(planeada),
   ].filter(Boolean)
   // Ocupados y no deshabilitados: así no pierden el foco.
@@ -56,6 +67,19 @@ export function PlaneadaDelDia({
           {ocupada ? <Spinner /> : null}
           Comí esto
         </Button>
+        {tienePorciones(planeada) ? (
+          <Button
+            {...alTocar}
+            variant="text"
+            className="px-3"
+            aria-label={`Comí otra cantidad: ${nombre}`}
+            onClick={(e) => {
+              if (!ocupada) onOtraCantidad(planeada, e.currentTarget)
+            }}
+          >
+            Comí otra cantidad
+          </Button>
+        ) : null}
         <Button
           {...alTocar}
           variant="text"
@@ -76,6 +100,19 @@ export function PlaneadaDelDia({
         >
           Lo salteé
         </Button>
+        {recetaPorCocinar(planeada) ? (
+          <Button
+            {...alTocar}
+            variant="text"
+            className="px-3"
+            aria-label={`Cociné esto: ${nombre}`}
+            onClick={(e) => {
+              if (!ocupada) onCocinar(planeada, e.currentTarget)
+            }}
+          >
+            Cociné esto
+          </Button>
+        ) : null}
       </div>
     </li>
   )

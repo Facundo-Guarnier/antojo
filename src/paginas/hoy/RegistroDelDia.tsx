@@ -11,6 +11,7 @@ import { ListItem } from '@/components/ui/list-item'
 import { sePuedeRepetir, type Registro } from '@/datos/registros'
 import { horaEnZona } from '@/lib/dia'
 import { parsearInstante } from '@/lib/fechas'
+import { escribirPorciones } from '@/paginas/cocina/porciones'
 import { describirRegistro, kcalDelRegistro } from '@/paginas/hoy/describirRegistro'
 
 export interface AccionesDeRegistro {
@@ -31,6 +32,7 @@ export function RegistroDelDia({ registro, ocultarNumeros, onEditar, onRepetir, 
   const instante = parsearInstante(registro.comido_en)
   const pie = [
     instante ? horaEnZona(instante, registro.zona) : null,
+    registro.tanda_porciones === null ? null : escribirPorciones(registro.tanda_porciones),
     ocultarNumeros ? null : kcalDelRegistro(registro),
   ].filter(Boolean)
 

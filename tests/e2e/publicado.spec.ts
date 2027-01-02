@@ -2,15 +2,25 @@ import type { Page } from '@playwright/test'
 import { leerEntorno } from './apoyo/entorno'
 import { servirFunctionsDeIA } from './apoyo/ia'
 import {
+  abrirPlanear,
   abrirRegistrar,
+  agregarACompras,
   anotarAOjo,
+  armarLista,
+  ARROZ,
+  cocinarEsto,
   completarEvento,
   configurarIA,
   crearHabitual,
+  crearReceta,
+  diaDesdeHoy,
   empezar,
+  enLaHeladera,
+  expectListaSubida,
   irA,
   planearAOjo,
   registrado,
+  renglonDeCompra,
 } from './apoyo/pasos'
 import { expect, test } from './apoyo/prueba'
 import { URL_PUBLICADA } from './apoyo/publicado'
@@ -19,6 +29,9 @@ import { URL_PUBLICADA } from './apoyo/publicado'
  * El build, servido con las cabeceras de `public/_headers`. La CSP nombra la base de producción, así que la app se
  * compila con esa URL y los pedidos se contestan acá con la base local. Por si alguno se escapara, el navegador no puede
  * resolver ningún otro nombre.
+ *
+ * El service worker queda prendido, como en producción: no atiende lo de otro origen, así que `page.route` sigue viendo esos
+ * pedidos. Si empezara a atenderlos no se resolvería el nombre, y esto fallaría.
  */
 test.use({
   launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] },
@@ -90,6 +103,30 @@ test('con la CSP de producción se puede usar todo, sin ninguna violación', asy
   await page.goto('/eventos/nuevo')
   await completarEvento(page, { tipo: 'Reunión', criterios: ['liviano'] })
 
+  await crearReceta(page, 'Guiso de arroz', {
+    rinde: 4,
+    ingredientes: [{ buscar: 'arroz', nombre: ARROZ, gramos: 600 }],
+  })
+  await irA(page, 'Semana')
+  const planear = await abrirPlanear(page)
+  await planear.getByRole('tab', { name: 'Recetas' }).click()
+  await planear.getByRole('button', { name: 'Guiso de arroz' }).click()
+  await expect(planear).toBeHidden()
+  await irA(page, 'Compras')
+  await armarLista(page, { desde: diaDesdeHoy(0), hasta: diaDesdeHoy(1) })
+  await expect(renglonDeCompra(page, 'Arroz blanco')).toBeVisible()
+  await agregarACompras(page, 'Servilletas')
+  await expectListaSubida(page)
+  await irA(page, 'Comidas')
+  await page.getByRole('tab', { name: 'Recetas' }).click()
+  await page.getByRole('link', { name: 'Guiso de arroz' }).click()
+  await cocinarEsto(page)
+  await page.goto('/comidas?pestana=recetas')
+  await enLaHeladera(page, 'Guiso de arroz')
+    .getByRole('button', { name: /^Comí una porción/ })
+    .click()
+  await expect(enLaHeladera(page, 'Guiso de arroz')).toContainText('Quedan 3 porciones')
+
   await servirFunctionsDeIA(page)
   await configurarIA(page)
   await page.getByRole('button', { name: /^Probar/ }).click()
@@ -102,6 +139,8 @@ test('con la CSP de producción se puede usar todo, sin ninguna violación', asy
   await page.getByRole('button', { name: /^Exportar/ }).click()
   expect((await bajada).suggestedFilename()).toMatch(/\.json$/)
 
+  // Todo lo de arriba fue con el service worker a cargo de la página.
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated')
   expect(await violaciones(page)).toEqual([])
   expect(errores).toEqual([])
 

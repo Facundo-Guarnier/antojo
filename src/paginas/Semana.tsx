@@ -6,14 +6,17 @@ import { PaginaAntojo } from '@/components/shell/PaginaAntojo'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/circular-progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { Comida } from '@/datos/comidas'
 import { useEventos } from '@/datos/eventos'
 import { useObjetivos } from '@/datos/objetivos'
 import { usePlan, type Planeada } from '@/datos/plan'
 import { usePreferencias } from '@/datos/preferencias'
 import { diaDeHoy, sumarDias } from '@/lib/dia'
 import { diasDeLaSemana, lunesDe } from '@/lib/semana'
+import { HojaDeCocinar } from '@/paginas/cocina/HojaDeCocinar'
 import { cerrarAvisos } from '@/paginas/hoy/avisos'
 import { Consulta } from '@/paginas/hoy/Consulta'
+import { recetaPorCocinar } from '@/paginas/hoy/planeadas'
 import { useAhora } from '@/paginas/hoy/useAhora'
 import { useFalloConReintento } from '@/paginas/hoy/useFalloConReintento'
 import { AvisoDeFallo } from '@/paginas/semana/AvisoDeFallo'
@@ -29,7 +32,9 @@ import { useCopiarLaSemanaAnterior } from '@/paginas/semana/useCopiarLaSemanaAnt
 import { ZonaDeLaSemana } from '@/paginas/semana/ZonaDeLaSemana'
 
 type HojaAbierta = { origen: HTMLElement | null } & (
-  { tipo: 'planear'; dia: string } | { tipo: 'cambiar' | 'copiar' | 'mover'; planeada: Planeada }
+  | { tipo: 'planear'; dia: string }
+  | { tipo: 'cocinar'; receta: Comida; desde: Planeada }
+  | { tipo: 'cambiar' | 'copiar' | 'mover'; planeada: Planeada }
 )
 
 function Formulario({ hoja }: { hoja: HojaAbierta }) {
@@ -37,6 +42,8 @@ function Formulario({ hoja }: { hoja: HojaAbierta }) {
   switch (hoja.tipo) {
     case 'planear':
       return <HojaDePlanear dia={hoja.dia} origen={origen} />
+    case 'cocinar':
+      return <HojaDeCocinar receta={hoja.receta} desde={hoja.desde} origen={origen} />
     case 'cambiar':
       return <HojaDeCambiar planeada={hoja.planeada} origen={origen} />
     case 'copiar':
@@ -163,6 +170,10 @@ export default function Semana() {
                 onEditar={(planeada, origen) => abrir({ tipo: 'cambiar', planeada, origen })}
                 onCopiar={(planeada, origen) => abrir({ tipo: 'copiar', planeada, origen })}
                 onMover={(planeada, origen) => abrir({ tipo: 'mover', planeada, origen })}
+                onCocinar={(desde, origen) => {
+                  const receta = recetaPorCocinar(desde)
+                  if (receta) abrir({ tipo: 'cocinar', receta, desde, origen })
+                }}
                 onDuplicar={(planeada) => void duplicar(planeada)}
                 onSaltear={(planeada, salteada) => void saltear(planeada, salteada)}
                 onBorrar={(planeada) => void borrar(planeada)}

@@ -162,7 +162,7 @@ test('mover, copiar a otro día, editar y borrar desde el menú', async ({ page,
   expect(filasDe(cuenta).plan).toBe(1)
 })
 
-test('en un teléfono angosto entran la semana, sus hojas y los cuatro destinos', async ({
+test('en un teléfono angosto entran la semana, sus hojas y los cinco lugares de la barra', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })

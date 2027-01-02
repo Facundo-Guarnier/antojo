@@ -20,12 +20,19 @@ export function PantallaCargando() {
 interface ErrorProps {
   error: unknown
   mensaje: string
+  /** Se sabe que no hay red, aunque no haya un error que lo diga. */
+  sinRed?: boolean
   onReintentar: () => void
 }
 
 /** No se pudo averiguar si hay sesión, acceso o consentimiento. No es lo mismo que no tenerlos. */
-export function PantallaDeErrorDeSesion({ error, mensaje, onReintentar }: ErrorProps) {
-  const causa = causaDeError(error)
+export function PantallaDeErrorDeSesion({
+  error,
+  mensaje,
+  sinRed = false,
+  onReintentar,
+}: ErrorProps) {
+  const causa = sinRed ? 'sin-conexion' : causaDeError(error)
   return (
     <>
       <main className="grid min-h-dvh place-items-center bg-surface">

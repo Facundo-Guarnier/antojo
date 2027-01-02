@@ -42,9 +42,9 @@ export function DialogoBorrarTodo({ abierto, onCerrar }: Props) {
           <DialogTitle>¿Borrar todos tus datos?</DialogTitle>
           <DialogDescription>
             Se eliminan lo que registraste, lo que planeaste, tus eventos con lo que contestaste,
-            tus comidas, tus alimentos, tus días, tus objetivos, tus claves y modelos de IA y tus
-            preferencias. No se puede deshacer. Tu cuenta de Guarnold ID sigue igual, y al terminar
-            vas a ver la pantalla del principio.
+            tus comidas y recetas, lo que cocinaste, tu lista de compras, tus alimentos, tus días,
+            tus objetivos, tus claves y modelos de IA y tus preferencias. No se puede deshacer. Tu
+            cuenta de Guarnold ID sigue igual, y al terminar vas a ver la pantalla del principio.
           </DialogDescription>
         </DialogHeader>
         <Confirmacion borrar={borrar} onCancelar={cerrar} />

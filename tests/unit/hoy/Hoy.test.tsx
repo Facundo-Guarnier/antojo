@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { estaEscribiendo } from '@/hooks/estaEscribiendo'
 import { toast, Toaster } from '@/components/ui/sonner'
 import { claves } from '@/datos/claves'
 import type { Registro } from '@/datos/registros'
@@ -673,9 +674,11 @@ describe('el cierre del día', () => {
     await usuario.tab()
     expect(await screen.findByText(/Lo que escribiste sigue acá/)).toBeVisible()
     expect(notas).toHaveValue('algo')
+    expect(estaEscribiendo()).toBe(true)
     caida = false
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText('Guardado')).toBeVisible()
+    await waitFor(() => expect(estaEscribiendo()).toBe(false))
   })
 
   it('marcar el día completo guarda solo eso', async () => {

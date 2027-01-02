@@ -22,6 +22,10 @@ export async function exportarMisDatos(cuenta: string) {
     objetivos,
     eventos,
     plan,
+    tandas,
+    tanda_items,
+    listas,
+    lista_items,
     modelos_ia,
     claves_ia,
   ] = await Promise.all([
@@ -54,6 +58,10 @@ export async function exportarMisDatos(cuenta: string) {
     traerTodo((d, h) => base.from('objetivos').select('*').order('id').range(d, h)),
     traerTodo((d, h) => base.from('eventos').select('*').order('id').range(d, h)),
     traerTodo((d, h) => base.from('plan').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('tandas').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('tanda_items').select('*').order('id').range(d, h)),
+    traerTodo((d, h) => base.from('listas').select('*').order('dueno').range(d, h)),
+    traerTodo((d, h) => base.from('lista_items').select('*').order('id').range(d, h)),
     traerTodo((d, h) => base.from('modelos_ia').select('*').order('id').range(d, h)),
     // De qué proveedores hay clave. Ni la clave cifrada ni en qué termina: el archivo no va cifrado.
     traerTodo((d, h) =>
@@ -80,6 +88,10 @@ export async function exportarMisDatos(cuenta: string) {
     objetivos,
     eventos,
     plan,
+    tandas,
+    tanda_items,
+    listas,
+    lista_items,
     modelos_ia,
     claves_ia,
   }

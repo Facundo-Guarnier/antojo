@@ -43,7 +43,7 @@ export function usePlanearConDeshacer() {
   }
 }
 
-type Cambios = Omit<CambiosDelPlan, 'id'>
+export type Cambios = Omit<CambiosDelPlan, 'id'>
 
 /** Cambia una planeada y avisa con «Deshacer», que la deja como estaba. Si falla, tira. */
 export function useCambiarConDeshacer() {
@@ -61,8 +61,12 @@ export function useCambiarConDeshacer() {
   }
 
   return async (planeada: Planeada, cambios: Cambios, hecho: string) => {
-    const { id, nombre, dia, momento, comida_id, tamano, kcal, evento_id, salteada } = planeada
-    const original: Cambios = { nombre, dia, momento, comida_id, tamano, kcal, evento_id, salteada }
+    const { id, nombre, dia, momento, comida_id, tanda_id, porciones } = planeada
+    const { tamano, kcal, evento_id, salteada } = planeada
+    const original: Cambios = {
+      ...{ nombre, dia, momento, comida_id, tanda_id, porciones },
+      ...{ tamano, kcal, evento_id, salteada },
+    }
     // Solo lo que se tocó: lo demás pudo cambiar mientras tanto.
     const antes = Object.fromEntries(Object.entries(original).filter(([campo]) => campo in cambios))
     await cambiar({ id, ...cambios })

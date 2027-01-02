@@ -32,7 +32,7 @@ export function GrupoDeOpciones<T extends string>({
         className="flex flex-wrap gap-x-6 gap-y-0"
       >
         {opciones.map((o) => (
-          <div key={o.valor} className="flex min-h-10 items-center gap-3">
+          <div key={o.valor} className="flex min-h-12 items-center gap-3">
             <RadioGroupItem id={`${id}-${o.valor}`} value={o.valor} />
             <Label
               htmlFor={`${id}-${o.valor}`}

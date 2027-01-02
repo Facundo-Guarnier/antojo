@@ -15,8 +15,11 @@ import {
   type EntradaDeRegistro,
   type Registro,
 } from '@/datos/registros'
+import { useTandas } from '@/datos/tandas'
 import { horaEnZona } from '@/lib/dia'
 import { parsearInstante } from '@/lib/fechas'
+import { escribirNumero, escribirPorciones, leerPorcionesDe } from '@/paginas/cocina/porciones'
+import { SelectorDePorciones } from '@/paginas/cocina/SelectorDePorciones'
 import { AlimentosConNombre } from '@/paginas/hoy/AlimentosConNombre'
 import { avisar } from '@/paginas/hoy/avisos'
 import { CamposDeCuando } from '@/paginas/hoy/CamposDeCuando'
@@ -27,6 +30,7 @@ import { leerHora } from '@/paginas/hoy/cuando'
 import { leer, unNombre } from '@/paginas/hoy/formularios'
 import { Hoja } from '@/paginas/hoy/Hoja'
 import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
+import { TotalYNombre } from '@/paginas/hoy/TotalYNombre'
 import { useAhora } from '@/paginas/hoy/useAhora'
 import { useCrearAlimento } from '@/paginas/hoy/useCrearAlimento'
 
@@ -143,6 +147,17 @@ function Formulario({
   const { mutateAsync: reemplazar } = useReemplazarRegistro()
 
   const aOjo = registro.tipo === 'estimacion'
+  const { tanda_id, tanda_porciones } = registro
+  const deTanda = tanda_id === null || tanda_porciones === null ? null : tanda_porciones
+  const porcionesOriginales = deTanda === null ? '' : escribirNumero(deTanda)
+  const [porciones, setPorciones] = useState(porcionesOriginales)
+  const cambiaronLasPorciones = porciones !== porcionesOriginales
+  const tandas = useTandas().data
+  // Sin saber cuántas quedan, decide la base. Las de este registro se pueden volver a usar.
+  const hayEnTotal = tandas
+    ? (tandas.find((t) => t.id === tanda_id)?.quedan ?? 0) + (deTanda ?? 0)
+    : 500
+  const porcionesLeidas = leerPorcionesDe({ quedan: hayEnTotal }, porciones)
   const { comido_en, error: errorDeHora } =
     hora === horaOriginal
       ? { comido_en: undefined, error: undefined }
@@ -157,6 +172,7 @@ function Formulario({
     hora !== horaOriginal ||
     nombre !== registro.nombre ||
     JSON.stringify(estimacion) !== estimacionOriginal ||
+    cambiaronLasPorciones ||
     cambioLaLista
   useEffect(() => onSucio(hayCambios || alimentoNuevo.abierto))
 
@@ -173,6 +189,9 @@ function Formulario({
         ? 'Dejá al menos un alimento. Si no lo comiste, borrá el registro.'
         : 'Revisá las cantidades: hay una que no sirve.'
     }
+    if (cambiaronLasPorciones && porcionesLeidas.error !== undefined) {
+      return 'Revisá cuántas porciones.'
+    }
     const cambios: CambiosDeRegistro = { id: registro.id }
     if (nuevoNombre !== registro.nombre) cambios.nombre = nuevoNombre
     if (momento !== registro.momento) cambios.momento = momento
@@ -183,6 +202,10 @@ function Formulario({
     if (leida && (leida.kcal !== kcalOriginal || leida.nombre !== registro.nombre)) {
       const { tamano, kcal } = leida
       return { cambios, entrada: { ...comun, tipo: 'estimacion', tamano, kcal } }
+    }
+    if (cambiaronLasPorciones && tanda_id !== null && porcionesLeidas.valor !== undefined) {
+      const { valor } = porcionesLeidas
+      return { cambios, entrada: { ...comun, tipo: 'detallado', tanda_id, porciones: valor } }
     }
     if (cambioLaLista && lista.items) {
       const { comida_id } = registro
@@ -244,7 +267,37 @@ function Formulario({
             </AlertDescription>
           </Alert>
         ) : null}
-        {aOjo ? (
+        {/* O las porciones o los alimentos: lo que lleva cada porción lo pone la tanda. */}
+        {deTanda === null ? null : cambioLaLista ? (
+          <p className="text-m3-body-md text-on-surface-variant">
+            Cambiaste los alimentos. De la heladera sigue descontado lo mismo:{' '}
+            {escribirPorciones(deTanda)}.
+          </p>
+        ) : (
+          <SelectorDePorciones
+            etiqueta="Cuántas porciones"
+            texto={porciones}
+            error={cambiaronLasPorciones ? porcionesLeidas.error : undefined}
+            onTexto={(t) => {
+              setPorciones(t)
+              setError(null)
+            }}
+          />
+        )}
+        {cambiaronLasPorciones ? (
+          <>
+            <p className="text-m3-body-md text-on-surface-variant">
+              Al guardar se recalculan los alimentos, con lo que llevó lo que cocinaste.
+            </p>
+            <TotalYNombre
+              totales={null}
+              nombre={nombre}
+              errorDelNombre={mostrarErrores ? leer(unNombre, nombre).error : undefined}
+              onNombre={setNombre}
+              ocultarNumeros={ocultarNumeros}
+            />
+          </>
+        ) : aOjo ? (
           <CamposDeEstimacion
             valor={estimacion}
             onCambio={setEstimacion}
