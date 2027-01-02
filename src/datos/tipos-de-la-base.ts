@@ -8,6 +8,9 @@ export type Database = {
           archivado_en: string | null
           calcio_mg: number | null
           carbohidratos_g: number | null
+          compra_factor: number | null
+          compra_id: string | null
+          compra_nombre: string | null
           created_at: string
           dueno: string | null
           estado: string
@@ -21,6 +24,7 @@ export type Database = {
           origen_codigo: string | null
           proteinas_g: number | null
           revision: string
+          rubro: string | null
           sinonimos: string[]
           sodio_mg: number | null
           updated_at: string
@@ -29,6 +33,9 @@ export type Database = {
           archivado_en?: string | null
           calcio_mg?: number | null
           carbohidratos_g?: number | null
+          compra_factor?: number | null
+          compra_id?: string | null
+          compra_nombre?: string | null
           created_at?: string
           dueno?: string | null
           estado: string
@@ -42,6 +49,7 @@ export type Database = {
           origen_codigo?: string | null
           proteinas_g?: number | null
           revision?: string
+          rubro?: string | null
           sinonimos?: string[]
           sodio_mg?: number | null
           updated_at?: string
@@ -50,6 +58,9 @@ export type Database = {
           archivado_en?: string | null
           calcio_mg?: number | null
           carbohidratos_g?: number | null
+          compra_factor?: number | null
+          compra_id?: string | null
+          compra_nombre?: string | null
           created_at?: string
           dueno?: string | null
           estado?: string
@@ -63,11 +74,20 @@ export type Database = {
           origen_codigo?: string | null
           proteinas_g?: number | null
           revision?: string
+          rubro?: string | null
           sinonimos?: string[]
           sodio_mg?: number | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'alimentos_compra_id_fkey'
+            columns: ['compra_id']
+            isOneToOne: false
+            referencedRelation: 'alimentos'
+            referencedColumns: ['id']
+          },
+        ]
       }
       claves_ia: {
         Row: {
@@ -105,6 +125,8 @@ export type Database = {
           id: string
           momento: string | null
           nombre: string
+          preparacion: string | null
+          rinde: number | null
           updated_at: string
         }
         Insert: {
@@ -115,6 +137,8 @@ export type Database = {
           id?: string
           momento?: string | null
           nombre: string
+          preparacion?: string | null
+          rinde?: number | null
           updated_at?: string
         }
         Update: {
@@ -125,6 +149,8 @@ export type Database = {
           id?: string
           momento?: string | null
           nombre?: string
+          preparacion?: string | null
+          rinde?: number | null
           updated_at?: string
         }
         Relationships: []
@@ -280,6 +306,90 @@ export type Database = {
           },
         ]
       }
+      lista_items: {
+        Row: {
+          cantidad: string | null
+          clave: string | null
+          cocido: boolean
+          created_at: string
+          dueno: string
+          gramos: number | null
+          id: string
+          nombre: string
+          origen: string
+          quitado: boolean
+          rubro: string
+          tachado_en: string | null
+          tachado_gramos: number | null
+          unidad: string | null
+          unidades: number | null
+          updated_at: string
+        }
+        Insert: {
+          cantidad?: string | null
+          clave?: string | null
+          cocido?: boolean
+          created_at?: string
+          dueno?: string
+          gramos?: number | null
+          id?: string
+          nombre: string
+          origen: string
+          quitado?: boolean
+          rubro?: string
+          tachado_en?: string | null
+          tachado_gramos?: number | null
+          unidad?: string | null
+          unidades?: number | null
+          updated_at?: string
+        }
+        Update: {
+          cantidad?: string | null
+          clave?: string | null
+          cocido?: boolean
+          created_at?: string
+          dueno?: string
+          gramos?: number | null
+          id?: string
+          nombre?: string
+          origen?: string
+          quitado?: boolean
+          rubro?: string
+          tachado_en?: string | null
+          tachado_gramos?: number | null
+          unidad?: string | null
+          unidades?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      listas: {
+        Row: {
+          armada_en: string
+          created_at: string
+          desde: string
+          dueno: string
+          hasta: string
+          updated_at: string
+        }
+        Insert: {
+          armada_en?: string
+          created_at?: string
+          desde: string
+          dueno?: string
+          hasta: string
+          updated_at?: string
+        }
+        Update: {
+          armada_en?: string
+          created_at?: string
+          desde?: string
+          dueno?: string
+          hasta?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       modelos_ia: {
         Row: {
           created_at: string
@@ -366,8 +476,10 @@ export type Database = {
           kcal: number | null
           momento: string
           nombre: string
+          porciones: number
           salteada: boolean
           tamano: string | null
+          tanda_id: string | null
           updated_at: string
         }
         Insert: {
@@ -380,8 +492,10 @@ export type Database = {
           kcal?: number | null
           momento: string
           nombre: string
+          porciones?: number
           salteada?: boolean
           tamano?: string | null
+          tanda_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -394,8 +508,10 @@ export type Database = {
           kcal?: number | null
           momento?: string
           nombre?: string
+          porciones?: number
           salteada?: boolean
           tamano?: string | null
+          tanda_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -411,6 +527,13 @@ export type Database = {
             columns: ['evento_id']
             isOneToOne: false
             referencedRelation: 'eventos'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'plan_tanda_id_fkey'
+            columns: ['tanda_id']
+            isOneToOne: false
+            referencedRelation: 'tandas'
             referencedColumns: ['id']
           },
         ]
@@ -576,6 +699,8 @@ export type Database = {
           nombre: string
           plan_id: string | null
           tamano: string | null
+          tanda_id: string | null
+          tanda_porciones: number | null
           tipo: string
           updated_at: string
           zona: string
@@ -591,6 +716,8 @@ export type Database = {
           nombre: string
           plan_id?: string | null
           tamano?: string | null
+          tanda_id?: string | null
+          tanda_porciones?: number | null
           tipo: string
           updated_at?: string
           zona: string
@@ -606,6 +733,8 @@ export type Database = {
           nombre?: string
           plan_id?: string | null
           tamano?: string | null
+          tanda_id?: string | null
+          tanda_porciones?: number | null
           tipo?: string
           updated_at?: string
           zona?: string
@@ -623,6 +752,13 @@ export type Database = {
             columns: ['plan_id']
             isOneToOne: false
             referencedRelation: 'plan'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'registros_tanda_id_fkey'
+            columns: ['tanda_id']
+            isOneToOne: false
+            referencedRelation: 'tandas'
             referencedColumns: ['id']
           },
         ]
@@ -657,12 +793,139 @@ export type Database = {
         }
         Relationships: []
       }
+      tanda_items: {
+        Row: {
+          alimento_id: string | null
+          calcio_mg: number | null
+          cantidad: number
+          carbohidratos_g: number | null
+          created_at: string
+          dueno: string
+          fibra_g: number | null
+          gramos: number
+          grasas_g: number | null
+          hierro_mg: number | null
+          id: string
+          kcal: number | null
+          nombre: string
+          orden: number
+          porcion_nombre: string | null
+          proteinas_g: number | null
+          sodio_mg: number | null
+          tanda_id: string
+          updated_at: string
+        }
+        Insert: {
+          alimento_id?: string | null
+          calcio_mg?: number | null
+          cantidad?: number
+          carbohidratos_g?: number | null
+          created_at?: string
+          dueno?: string
+          fibra_g?: number | null
+          gramos: number
+          grasas_g?: number | null
+          hierro_mg?: number | null
+          id?: string
+          kcal?: number | null
+          nombre: string
+          orden?: number
+          porcion_nombre?: string | null
+          proteinas_g?: number | null
+          sodio_mg?: number | null
+          tanda_id: string
+          updated_at?: string
+        }
+        Update: {
+          alimento_id?: string | null
+          calcio_mg?: number | null
+          cantidad?: number
+          carbohidratos_g?: number | null
+          created_at?: string
+          dueno?: string
+          fibra_g?: number | null
+          gramos?: number
+          grasas_g?: number | null
+          hierro_mg?: number | null
+          id?: string
+          kcal?: number | null
+          nombre?: string
+          orden?: number
+          porcion_nombre?: string | null
+          proteinas_g?: number | null
+          sodio_mg?: number | null
+          tanda_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'tanda_items_alimento_id_fkey'
+            columns: ['alimento_id']
+            isOneToOne: false
+            referencedRelation: 'alimentos'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'tanda_items_tanda_id_fkey'
+            columns: ['tanda_id']
+            isOneToOne: false
+            referencedRelation: 'tandas'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      tandas: {
+        Row: {
+          cocinada_el: string
+          comida_id: string | null
+          created_at: string
+          descartadas: number
+          dueno: string
+          id: string
+          nombre: string
+          porciones: number
+          updated_at: string
+        }
+        Insert: {
+          cocinada_el: string
+          comida_id?: string | null
+          created_at?: string
+          descartadas?: number
+          dueno?: string
+          id: string
+          nombre: string
+          porciones: number
+          updated_at?: string
+        }
+        Update: {
+          cocinada_el?: string
+          comida_id?: string | null
+          created_at?: string
+          descartadas?: number
+          dueno?: string
+          id?: string
+          nombre?: string
+          porciones?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'tandas_comida_id_fkey'
+            columns: ['comida_id']
+            isOneToOne: false
+            referencedRelation: 'comidas'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      armar_lista: { Args: { p: Json }; Returns: Json }
       borrar_mis_datos: { Args: never; Returns: undefined }
+      cocinar: { Args: { p: Json }; Returns: Json }
       consentimiento_version_vigente: { Args: never; Returns: number }
       consintio: { Args: never; Returns: boolean }
       dia_logico: {

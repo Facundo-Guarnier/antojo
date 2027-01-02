@@ -305,6 +305,18 @@ INSERT INTO antojo.porciones (alimento_id, nombre, gramos) SELECT pg_temp.id_de(
 INSERT INTO antojo.comidas (id, dueno, nombre) VALUES (pg_temp.id_de('beto', 'comida'), pg_temp.id_de('beto', 'cuenta'), 'De beto');
 INSERT INTO antojo.ingredientes (dueno, comida_id, alimento_id, gramos) VALUES (pg_temp.id_de('beto', 'cuenta'), pg_temp.id_de('beto', 'comida'), pg_temp.id_de('beto', 'alimento'), 5);
 
+-- La tanda está en uso en lo planeado y en lo registrado: borrar la cuenta tiene que poder igual.
+INSERT INTO antojo.tandas (id, dueno, comida_id, nombre, cocinada_el, porciones)
+SELECT pg_temp.id_de(q, 'tanda'), pg_temp.id_de(q, 'cuenta'), pg_temp.id_de(q, 'comida'), 'Tanda', '2026-03-10', 2 FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.tanda_items (dueno, tanda_id, alimento_id, nombre, gramos)
+SELECT pg_temp.id_de(q, 'cuenta'), pg_temp.id_de(q, 'tanda'), pg_temp.id_de(q, 'alimento'), 'x', 10 FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.plan (dueno, dia, momento, nombre, comida_id, tanda_id)
+SELECT pg_temp.id_de(q, 'cuenta'), '2026-03-12', 'cena', 'x', pg_temp.id_de(q, 'comida'), pg_temp.id_de(q, 'tanda') FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.registros (id, dueno, comido_en, zona, momento, nombre, tipo, tanda_id, tanda_porciones)
+SELECT gen_random_uuid(), pg_temp.id_de(q, 'cuenta'), '2026-03-11 15:00Z', 'UTC', 'cena', 'x', 'detallado', pg_temp.id_de(q, 'tanda'), 2 FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.listas (dueno, desde, hasta) SELECT pg_temp.id_de(q, 'cuenta'), '2026-03-10', '2026-03-16' FROM unnest(ARRAY['ana', 'beto']) q;
+INSERT INTO antojo.lista_items (dueno, origen, nombre) SELECT pg_temp.id_de(q, 'cuenta'), 'mano', 'x' FROM unnest(ARRAY['ana', 'beto']) q;
+
 -- Cuántas filas hay en cada tabla, sin RLS. Con `p_quien` NULL, las de todos menos ana.
 CREATE FUNCTION pg_temp.contar(p_quien TEXT) RETURNS TABLE (tabla TEXT, n BIGINT) LANGUAGE plpgsql AS $$
 DECLARE t TEXT; v_dueno TEXT;
