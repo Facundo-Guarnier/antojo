@@ -365,6 +365,8 @@ describe('el menú de cada planeada', () => {
     expect(escrituras('PATCH')[0].cuerpo).toEqual({
       nombre: 'Tostada con palta',
       comida_id: 'c-siempre',
+      tanda_id: null,
+      porciones: 1,
       tamano: null,
       kcal: null,
     })

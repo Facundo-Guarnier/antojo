@@ -5,7 +5,7 @@
  *
  * Por que existe: reconstruir el estado actual sumando los diffs de N migraciones es
  * donde el agente se equivoca — y quema muchisimo contexto para llegar a una respuesta
- * PEOR que una sola query. Medido en dafre: 346 policies y 441 funciones vivas,
+ * PEOR que una sola query. Medido en un proyecto: 346 policies y 441 funciones vivas,
  * acumuladas en 511 migraciones. Nadie hace esa suma bien de cabeza.
  *
  * ! Avisa, ⊥ bloquea. Leer una migracion es LEGITIMO para: entender POR QUE algo quedo

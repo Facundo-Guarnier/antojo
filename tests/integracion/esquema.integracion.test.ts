@@ -45,8 +45,9 @@ function correrSql(archivo: string, mutacion = '') {
 
 describe.skipIf(!ACTIVO)('permisos y funciones en la base', { timeout: 60_000 }, () => {
   it.each([
-    ['permisos.sql', 368],
+    ['permisos.sql', 490],
     ['registro.sql', 123],
+    ['cocina.sql', 165],
   ])('%s', (archivo, minimo) => {
     const r = correrSql(archivo)
     expect(r.fallas).toEqual([])
@@ -54,6 +55,14 @@ describe.skipIf(!ACTIVO)('permisos y funciones en la base', { timeout: 60_000 },
     expect(r.bien).toBeGreaterThanOrEqual(minimo)
   })
 })
+
+/** Cambia un pedazo de una función de `antojo`. Si ya no está tal cual, la base contesta con error y no falla el caso esperado. */
+const cambiarFuncion = (firma: string, antes: string, despues: string) => `DO $mutar$
+DECLARE v_def TEXT := pg_get_functiondef('antojo.${firma}'::regprocedure);
+BEGIN
+  IF strpos(v_def, $a$${antes}$a$) = 0 THEN RAISE EXCEPTION 'la mutación no encontró qué cambiar'; END IF;
+  EXECUTE replace(v_def, $a$${antes}$a$, $d$${despues}$d$);
+END $mutar$;`
 
 /** Si se quita una protección, la prueba que la cubre tiene que fallar. */
 const MUTACIONES: [nombre: string, archivo: string, sql: string, falla: string][] = [
@@ -154,13 +163,170 @@ const MUTACIONES: [nombre: string, archivo: string, sql: string, falla: string][
     "CREATE OR REPLACE FUNCTION antojo.dia_logico(p_instante TIMESTAMPTZ, p_zona TEXT) RETURNS DATE LANGUAGE sql IMMUTABLE SET search_path = '' AS 'SELECT (p_instante AT TIME ZONE p_zona)::date';",
     'día: 03:59 es del anterior',
   ],
+  [
+    'tandas: se leen las de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY tandas_select ON antojo.tandas USING (true);',
+    'tandas: otra persona no lee lo de ana',
+  ],
+  [
+    'tandas: sin controlar de quién es la comida',
+    'permisos.sql',
+    "ALTER POLICY tandas_update ON antojo.tandas WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
+    'tandas: no se atan a una comida ajena',
+  ],
+  [
+    'ítems de tanda: sin controlar de quién es la tanda',
+    'permisos.sql',
+    "ALTER POLICY tanda_items_insert ON antojo.tanda_items WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
+    'tanda_items: no se agregan a una tanda ajena',
+  ],
+  [
+    'plan: sin controlar de quién es la tanda',
+    'permisos.sql',
+    "ALTER POLICY plan_update ON antojo.plan WITH CHECK (dueno = auth.uid() AND plataforma.has_app_access('antojo'));",
+    'plan: no sale de una tanda ajena',
+  ],
+  [
+    'lista: se modifica la de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY lista_items_select ON antojo.lista_items USING (true); ALTER POLICY lista_items_update ON antojo.lista_items USING (true) WITH CHECK (true);',
+    'lista_items: otra persona no modifica lo de ana',
+  ],
+  [
+    'listas: se leen las de cualquiera',
+    'permisos.sql',
+    'ALTER POLICY listas_select ON antojo.listas USING (true);',
+    'listas: otra persona no lee lo de ana',
+  ],
+  [
+    'un alimento propio puede apuntar a otro para comprar',
+    'permisos.sql',
+    'ALTER TABLE antojo.alimentos DROP CONSTRAINT alimentos_compra;',
+    'alimentos: uno propio no apunta a otro para comprar',
+  ],
+  [
+    'se registra más de lo que hay',
+    'cocina.sql',
+    'DROP TRIGGER controlar_porciones ON antojo.registros;',
+    'tope: queda media y se pide una',
+  ],
+  [
+    'se descarta lo que ya se comió',
+    'cocina.sql',
+    'DROP TRIGGER controlar_porciones ON antojo.tandas;',
+    'descartar: más de las que quedan no',
+  ],
+  [
+    'cambiar el plato no suelta la tanda',
+    'cocina.sql',
+    'DROP TRIGGER soltar_tanda ON antojo.plan;',
+    'plan: una app de antes la cambia por otro plato',
+  ],
+  [
+    'un reintento no se reconoce antes de mirar la tanda',
+    'cocina.sql',
+    cambiarFuncion(
+      'registrar_comida(jsonb)',
+      'WHERE r.id = v_id;\n  IF FOUND',
+      'WHERE false;\n  IF FOUND'
+    ),
+    'reintento: registrar, con la tanda borrada',
+  ],
+  [
+    'corregir los ítems devuelve la porción a la tanda',
+    'cocina.sql',
+    cambiarFuncion('reemplazar_registro(uuid[],jsonb)', "NOT p ? 'tanda_id'", 'false'),
+    'corregir: y la porción sigue descontada',
+  ],
+  [
+    'una app de antes convierte la receta en habitual',
+    'cocina.sql',
+    cambiarFuncion('guardar_comida(jsonb)', "CASE WHEN p ? 'rinde' THEN", 'CASE WHEN true THEN'),
+    'receta: y sigue siendo receta',
+  ],
+  [
+    'cocinar se lleva lo planeado de otro plato',
+    'cocina.sql',
+    cambiarFuncion('cocinar(jsonb)', 'AND pl.comida_id = v_comida.id', ''),
+    'plan: no las de otro plato',
+  ],
+  [
+    'la receta se compra por porción y no entera',
+    'cocina.sql',
+    cambiarFuncion(
+      'armar_lista(jsonb)',
+      'greatest(1, ceil((u.porciones - 0.01) / c.rinde))',
+      'u.porciones / c.rinde'
+    ),
+    'receta que rinde 4, planeada 3 veces',
+  ],
+  [
+    'rearmar la lista pierde lo tachado',
+    'cocina.sql',
+    cambiarFuncion(
+      'armar_lista(jsonb)',
+      "i.origen = 'plan' AND i.tachado_en IS NULL",
+      "i.origen = 'plan'"
+    ),
+    'rearmar: conserva lo tachado',
+  ],
+  [
+    'rearmar la lista trae de vuelta lo quitado',
+    'cocina.sql',
+    cambiarFuncion(
+      'armar_lista(jsonb)',
+      'cocido = excluded.cocido',
+      'cocido = excluded.cocido, quitado = false'
+    ),
+    'rearmar: conserva lo tachado',
+  ],
+  [
+    'se compra lo que sale de una tanda',
+    'cocina.sql',
+    cambiarFuncion(
+      'armar_lista(jsonb)',
+      'CASE WHEN pl.tanda_id IS NULL THEN',
+      'CASE WHEN true THEN'
+    ),
+    'cuentan: la que sale de una tanda no',
+  ],
+  [
+    'lo de una tanda que no alcanza no se compra',
+    'cocina.sql',
+    cambiarFuncion(
+      'armar_lista(jsonb)',
+      'n.tanda_id IS NULL OR n.falta > 0.01',
+      'n.tanda_id IS NULL'
+    ),
+    'tanda corta: quedan 2 para 3',
+  ],
+  [
+    'lo comprado para otros días sigue tachado',
+    'cocina.sql',
+    cambiarFuncion('armar_lista(jsonb)', 'v_hasta_antes < v_desde', 'false'),
+    'otros días: lo tachado para los que ya pasaron',
+  ],
+  [
+    'una app de antes registra la receta entera como una porción',
+    'cocina.sql',
+    cambiarFuncion(
+      'registrar_comida(jsonb)',
+      "coalesce((p ->> 'por_porcion')::boolean, false)",
+      'true'
+    ),
+    'app de antes: una receta entera no entra',
+  ],
 ]
 
 describe.skipIf(!ACTIVO)('las pruebas detectan una protección quitada', { timeout: 60_000 }, () => {
   it.each(MUTACIONES)('%s', (_nombre, archivo, sql, falla) => {
     const r = correrSql(archivo, sql)
     expect(r.codigo).not.toBe(0)
-    expect(r.fallas.some((f) => f.includes(falla))).toBe(true)
+    expect(
+      r.fallas.some((f) => f.includes(falla)),
+      r.error
+    ).toBe(true)
   })
 })
 

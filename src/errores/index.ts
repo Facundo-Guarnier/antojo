@@ -36,9 +36,12 @@ export function configurarReporteDeErrores(nuevo: ProveedorErrores | null) {
 
 const MAXIMO_DE_LINEAS = 5
 
-/** `at Funcion (https://…/archivo.js:1:2)` de Chrome y `funcion@https://…/archivo.js:1:2` de Firefox y Safari. */
+/**
+ * `at Funcion (https://…/archivo.js:1:2)` de Chrome y `funcion@https://…/archivo.js:1:2` de Firefox y Safari.
+ * El nombre suelto se busca solo desde donde empieza: probar desde cada letra trababa con renglones largos.
+ */
 const UBICACION =
-  /((?:https?|file):\/\/[^\s?#)]+|[^\s/()@]+\.[jt]sx?)(?:[?#][^\s:)]*)?(:\d+:\d+)\)?$/
+  /((?:https?|file):\/\/[^\s?#)]+|(?<![^\s/()@])[^\s/()@]+\.[jt]sx?)(?:[?#][^\s:)]*)?(:\d+:\d+)\)?$/
 
 /** Archivo y línea de cada renglón. Lo que no tenga esa forma se descarta: el mensaje ocupa los primeros. */
 function ubicaciones(pila: unknown): string[] {
@@ -54,7 +57,8 @@ function ubicaciones(pila: unknown): string[] {
 }
 
 function nombresDeComponentes(pila: string | null | undefined): string[] {
-  return [...(pila ?? '').matchAll(/^\s*(?:at\s+)?([A-Z]\w*)/gm)]
+  // La sangría no puede saltar de línea: con `\s*`, muchas líneas vacías seguidas trababan la búsqueda.
+  return [...(pila ?? '').matchAll(/^(?:(?![\n\r\u2028\u2029])\s)*(?:at\s+)?([A-Z]\w*)/gm)]
     .map(([, nombre]) => nombre)
     .slice(0, MAXIMO_DE_LINEAS)
 }

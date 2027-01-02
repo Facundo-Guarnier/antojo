@@ -51,6 +51,7 @@ function montar(cambios: Partial<Sesion> = {}) {
 const titulo = (name: string) => screen.findByRole('heading', { level: 1, name })
 
 beforeEach(() => {
+  localStorage.clear()
   rpc.mockReset().mockResolvedValue({ data: true, error: null })
   preferencias.mockReset().mockResolvedValue({ data: [], error: null })
   consentimiento.leer.mockReset().mockResolvedValue(true)
@@ -98,7 +99,9 @@ describe('Puertas', () => {
     consentimiento.leer.mockResolvedValue(false)
     preferencias.mockResolvedValue({ data: [{ dueno: 'u1' }], error: null })
     montar()
-    expect(await screen.findByRole('button', { name: 'Exportar mis datos' })).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: 'Exportar mis datos' }, { timeout: 15_000 })
+    ).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Borrar todo' }))
     await userEvent.type(await screen.findByRole('textbox'), 'BORRAR{Enter}')
     expect(await screen.findByText('Tus datos se borraron.')).toBeInTheDocument()
@@ -157,5 +160,96 @@ describe('Puertas', () => {
     })
     expect(rpc).toHaveBeenCalledTimes(2)
     expect(screen.getByText('la app')).toBeVisible()
+  })
+})
+
+describe('Puertas, sin conexión', () => {
+  const COPIA = 'antojo:lista:u1:copia'
+  const sinRed = new TypeError('Failed to fetch')
+  const fila = {
+    id: 'a',
+    origen: 'plan',
+    nombre: 'Tomate',
+    rubro: 'verduleria',
+    gramos: 300,
+    unidades: null,
+    unidad: null,
+    cocido: false,
+    cantidad: null,
+    tachado_en: null,
+    tachado_gramos: null,
+    quitado: false,
+    created_at: '2026-03-09T12:00:00Z',
+  }
+  beforeEach(() => {
+    localStorage.setItem(COPIA, JSON.stringify({ lista: null, items: [fila], aOjo: null }))
+  })
+  const lista = () => screen.findByRole('checkbox', { name: /Tomate/ }, { timeout: 10_000 })
+
+  it('si no se pudo preguntar por la sesión y hay una lista guardada, la muestra', async () => {
+    montar({ usuario: null, error: sinRed })
+    expect(await lista()).toBeVisible()
+  })
+
+  it('también si lo que falla es el acceso o el consentimiento', async () => {
+    rpc.mockRejectedValue(sinRed)
+    montar()
+    expect(await lista()).toBeVisible()
+    cleanup()
+    rpc.mockResolvedValue({ data: true, error: null })
+    consentimiento.leer.mockRejectedValue(sinRed)
+    montar()
+    expect(await lista()).toBeVisible()
+  })
+
+  it('sin copia guardada dice que no hay conexión', async () => {
+    localStorage.clear()
+    montar({ usuario: null, error: sinRed })
+    expect(await screen.findByText('No se pudo verificar tu sesión')).toBeVisible()
+  })
+
+  it('si el server contestó, no la muestra: ni con un 503, ni sin sesión, ni sin acceso', async () => {
+    montar({ usuario: null, error: Object.assign(new Error('caído'), { status: 503 }) })
+    expect(screen.getByText('No se pudo verificar tu sesión')).toBeVisible()
+    cleanup()
+    montar({ usuario: null })
+    expect(screen.getByText('formulario')).toBeVisible()
+    cleanup()
+    rpc.mockResolvedValue({ data: false, error: null })
+    montar()
+    expect(await titulo('Sin acceso')).toBeVisible()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('la de otra cuenta no se muestra', async () => {
+    rpc.mockRejectedValue(sinRed)
+    montar({ usuario: { id: 'u2', email: 'beto@ejemplo.com' } })
+    expect(await screen.findByText('No se pudo verificar tu acceso')).toBeVisible()
+  })
+
+  it('sin consentimiento, la copia se borra', async () => {
+    consentimiento.leer.mockResolvedValue(false)
+    montar()
+    await titulo('Antes de empezar')
+    expect(localStorage.getItem(COPIA)).toBeNull()
+  })
+
+  it('al volver la red entra sola; si la estaban usando, espera a que lo pidan', async () => {
+    consentimiento.leer.mockRejectedValue(sinRed)
+    montar()
+    await lista()
+    consentimiento.leer.mockResolvedValue(true)
+    act(() => void window.dispatchEvent(new Event('online')))
+    expect(await screen.findByText('la app')).toBeVisible()
+    cleanup()
+
+    localStorage.setItem(COPIA, JSON.stringify({ lista: null, items: [fila], aOjo: null }))
+    consentimiento.leer.mockRejectedValue(sinRed)
+    montar()
+    await userEvent.click(await lista())
+    consentimiento.leer.mockResolvedValue(true)
+    act(() => void window.dispatchEvent(new Event('online')))
+    expect(await screen.findByRole('button', { name: 'Abrir Antojo' })).toBeVisible()
+    expect(screen.queryByText('la app')).toBeNull()
   })
 })

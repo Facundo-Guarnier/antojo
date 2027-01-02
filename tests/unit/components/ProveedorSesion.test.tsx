@@ -12,6 +12,7 @@ let salidaFalla: boolean
 
 /** Con el cliente real de Guarnold ID y `fetch` simulado: el cambio de cuenta llega por una renovación del pase. */
 beforeEach(() => {
+  localStorage.clear()
   vi.resetModules()
   recargar.mockReset()
   ir.mockReset()
@@ -136,5 +137,75 @@ describe('ProveedorSesion y la caché', () => {
     await waitFor(() => expect(fallo).toHaveBeenCalled())
     expect(ir).not.toHaveBeenCalled()
     expect(consultas.getQueryData(CLAVE)).toBeDefined()
+  })
+})
+
+describe('ProveedorSesion y la lista guardada en el dispositivo', () => {
+  const COPIA = 'antojo:lista:ana:copia'
+  const CAMBIO = 'antojo:lista:ana:cambio:000000000000001-x'
+  const TACHAR = JSON.stringify({ tipo: 'destachar', item: 'a' })
+  const guardadas = () => Object.keys(localStorage).filter((c) => c.startsWith('antojo:lista'))
+  const conCopia = async () => (await import('@/lib/almacen-local')).cuentaConCopia()
+
+  it('al entrar borra la de otra cuenta y deja la propia', async () => {
+    localStorage.setItem(COPIA, '{}')
+    localStorage.setItem('antojo:lista:beto:copia', '{}')
+    await entrarComoAna()
+    expect(guardadas()).toEqual([COPIA])
+  })
+
+  it('si la sesión venció no se ofrece, y vuelve al entrar la misma cuenta', async () => {
+    localStorage.setItem(COPIA, '{}')
+    const { consultarLaBase } = await entrarComoAna()
+    cuentaDeLaCookie = null
+    await consultarLaBase()
+    await screen.findByText('nadie')
+    expect(await conCopia()).toBeNull()
+    cuentaDeLaCookie = 'ana'
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await screen.findByText('ana')
+    expect(await conCopia()).toBe('ana')
+  })
+
+  it('cerrar sesión la borra', async () => {
+    localStorage.setItem(COPIA, '{}')
+    await entrarComoAna()
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(ir).toHaveBeenCalled())
+    expect(guardadas()).toEqual([])
+  })
+
+  it('cerrada en otra pestaña: recarga en vez de seguir con el pase en memoria', async () => {
+    await entrarComoAna()
+    localStorage.setItem('antojo:cierre', 'otro')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'antojo:cierre' })))
+    expect(recargar).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('nadie')).toBeVisible()
+    // Una pestaña congelada no recibe ese aviso: lo mira al volver.
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(recargar).toHaveBeenCalledTimes(2)
+  })
+
+  it('con cambios sin subir avisa antes, y se puede seguir acá', async () => {
+    localStorage.setItem(CAMBIO, TACHAR)
+    await entrarComoAna()
+    // La base no contesta: lo pendiente no sube.
+    const conBase = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, opciones?: RequestInit) => {
+      if (String(url).includes('/rest/')) throw new TypeError('Failed to fetch')
+      return conBase(url, opciones)
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    const espera = { timeout: 10_000 }
+    const aviso = await screen.findByRole('alertdialog', { name: /un cambio/ }, espera)
+    expect(aviso).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Seguir acá' }))
+    expect(ir).not.toHaveBeenCalled()
+    expect(guardadas()).toContain(CAMBIO)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar igual' }, espera))
+    await waitFor(() => expect(ir).toHaveBeenCalled())
+    expect(guardadas()).toEqual([])
   })
 })

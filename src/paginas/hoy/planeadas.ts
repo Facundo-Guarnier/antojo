@@ -1,5 +1,7 @@
 import { estadoDe, totalesDelPlan, type Planeada } from '@/datos/plan'
+import { esReceta, type Comida } from '@/datos/comidas'
 import { diaLogico } from '@/lib/dia'
+import { escribirPorciones } from '@/paginas/cocina/porciones'
 import { resolverCuando } from '@/paginas/hoy/cuando'
 import {
   describirAOjo,
@@ -14,8 +16,24 @@ export function faltaResolver(planeada: Planeada, hoy: string): boolean {
 }
 
 /** Qué lleva, en una línea. */
-export const describirPlaneada = ({ comida, tamano }: Planeada): string =>
-  comida ? describirComida(comida) : describirAOjo(tamano)
+export function describirPlaneada({ comida, tanda, tamano }: Planeada): string {
+  if (tanda) return tanda.items.map((i) => i.nombre).join(' · ')
+  return comida ? describirComida(comida) : describirAOjo(tamano)
+}
+
+/** «2 porciones», «ya cocinada»: lo que distingue a una receta o una sobra. Sin nada que decir, vacío. */
+export const detallesDeCocina = ({ porciones, tanda }: Planeada): string[] => [
+  ...(porciones === 1 ? [] : [escribirPorciones(porciones)]),
+  ...(tanda ? ['ya cocinada'] : []),
+]
+
+/** La receta, si todavía no se cocinó. */
+export const recetaPorCocinar = ({ comida, tanda }: Planeada): Comida | null =>
+  comida && esReceta(comida) && !tanda ? comida : null
+
+/** Es de una receta o de una sobra: se cuenta en porciones. */
+export const tienePorciones = ({ comida, tanda }: Planeada): boolean =>
+  tanda !== null || (comida !== null && esReceta(comida))
 
 export const kcalDeLaPlaneada = (planeada: Planeada): string =>
   escribirTotalDeKcal(totalesDelPlan([planeada]).kcal)

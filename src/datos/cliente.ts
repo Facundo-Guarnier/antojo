@@ -18,6 +18,11 @@ const CON_NOMBRE = [
   'ingredientes_invalidos',
   'alimento_no_disponible',
   'plan_no_disponible',
+  'comida_no_disponible',
+  'tanda_no_disponible',
+  'sin_porciones',
+  'porciones_invalidas',
+  'app_desactualizada',
   'no_existe',
 ] as const
 
@@ -29,6 +34,8 @@ export type Motivo =
   | 'dato_invalido'
   /** La app abierta tiene otro texto de consentimiento que el vigente: hay que recargarla. */
   | 'version_desactualizada'
+  /** Otro dispositivo ajustó la tanda después de leerla. */
+  | 'tanda_cambiada'
   | 'respuesta_invalida'
 
 function motivoDe(codigo: string, mensaje: string): Motivo | null {

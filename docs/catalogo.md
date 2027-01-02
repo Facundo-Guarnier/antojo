@@ -111,6 +111,57 @@ Los 26 que estaban en duda, más lo que faltaba. Kcal por 100 g.
 | Milanesa de carne, frita; Mate            | Sin cambios                                                                                                                                                                               | No hay una opción mejor                                                               |
 | No estaban                                | Yogur entero saborizado (102,4), yogur bebible saborizado (65,5), bizcochos de grasa (566,7), tapa de tarta (263,3), tapa de empanada (271,4), prepizza (228), alfajor de chocolate (429) | Etiquetas publicadas                                                                  |
 
+## Cómo se compra
+
+Para la lista de compras, `tools/catalogo/compras.json` le pone a cada uno de los 326 su `rubro` y, cuando corresponde, cómo se
+compra. El factor es gramos a comprar por gramo del alimento.
+
+- **49 salen de otro alimento del catálogo** (`de`): el arroz cocido, del crudo (0,38); el huevo duro, del huevo. El descarte del
+  destino (cáscara, hueso) lo suma la base con el factor de ese destino: no va dos veces.
+- **102 llevan nombre de compra** (`nombre`): «Arroz blanco» en vez de «Arroz blanco, crudo», o el factor por descarte.
+- **Cocidos:** 61 de 68 tienen equivalencia. Sin ella quedan los dos ravioles, el panqueque, los dos purés, las papas fritas
+  caseras y el zapallo anco al horno: la app avisa que el peso es ya cocido.
+- **No se compra:** agua, café, mate y té ya preparados.
+
+De dónde sale cada factor (`fuente`, con su dirección en `compras.json`):
+
+| `fuente`              | Qué es                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `proteina`            | Proteína del cocido sobre la del crudo (USDA). Si el crudo no está en el catálogo, se toma de SR28 con su descarte |
+| `rendimiento`         | USDA Table of Cooking Yields for Meat and Poultry (panceta y mondongo)                                             |
+| `rendimiento_vegetal` | Peso cocido sobre crudo medido por Bognár (2002): papa, batata, zanahoria, zapallo, zapallito, berenjena y arvejas |
+| `descarte`            | Campo Refuse de SR28: comprado sobre comestible                                                                    |
+| `peso`                | Pesos de SR28 (jugo por fruta, clara por huevo)                                                                    |
+| `etiqueta`            | Gramos de polvo sobre gramos preparados, según la tabla de la marca                                                |
+| `nombre`              | Solo cambia el nombre; factor 1                                                                                    |
+
+**Control del 2027-01-01:** otra IA recalculó todos los factores contra SR28, Cooking Yields y Bognár. Los hervidos salían de la
+proteína y daban verduras que ganaban peso (papa 0,83, zanahoria 0,82): ahora usan el rendimiento medido. También cambiaron las
+arvejas (congeladas, no en vaina), la tostada, el café con leche (se compra leche) y algunos nombres y rubros.
+
+No se consultaron USDA Food Yields (AH-102) ni Food Buying Guide: sus páginas no respondieron.
+
+Reglas fijas (`reglas.mjs`): todos con rubro, de los del CHECK de la base; sin cadenas; rango de factor según el tipo; y si el
+factor se aparta más de 25 % de la relación de proteína, lleva `motivo` escrito.
+
+**Dudosos (campo `duda`, 19):** verduras sin su propio dato de rendimiento (batata, zapallito, berenjena) o con pocas mediciones
+(zapallo); acelga y espinaca si se exprimen; remolacha sin hojas; cortes que en Argentina se compran distinto (vacío, lomo, paleta,
+muslo y pata de pollo, palta); langostinos, polenta, revueltos, jugo de limón, café con leche y jugo en polvo. Ninguno se pesó acá.
+
+**Jugos en polvo preparados.** El común sale como «Jugo en polvo, sobre» con factor 0,02: la etiqueta de Arcor de la que salen sus
+valores da, por 100 g de polvo y por vaso preparado, 4 g de polvo cada 200 g. El light sigue con el peso preparado: sus valores
+son de USDA y no se encontró de una marca el peso del sobre junto con lo que rinde. La tienda de Arcor publica sobres de 7 y
+15 g sin los litros, y uno de 13 g para 2 litros, que daría 0,0065, por debajo del mínimo de la base (0,01). Las páginas de
+Clight y Tang no mostraron el dato.
+
+```bash
+node tools/catalogo/generar-compras.mjs    # aplica las reglas y escribe supabase/migrations-draft/catalogo_compras.sql
+node tools/scripts/probar-borrador.mjs antojo_cocina --sql supabase/migrations-draft/catalogo_compras.sql
+```
+
+El SQL actualiza por id solo el catálogo común, se puede correr más de una vez y va después de `antojo_cocina`. Un alimento
+nuevo en `alimentos.json` necesita su renglón en `compras.json`, o el test falla. Las filas archivadas quedan sin rubro.
+
 ## Qué falta
 
 - **Pan criollo o semita** (2.222 veces en ENNyS 2): no se encontró una página de marca que se pueda leer con sus valores. La única,

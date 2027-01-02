@@ -14,8 +14,9 @@ export function useSalir() {
       await cerrar()
     } catch {
       setError('No se pudo cerrar la sesión: sigue abierta. Revisá tu conexión y probá de nuevo.')
-      setSaliendo(false)
     }
+    // También si salió bien: se pudo cancelar para no perder los cambios de la lista.
+    setSaliendo(false)
   }
 
   return { salir: () => void salir(), saliendo, error }

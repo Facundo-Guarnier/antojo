@@ -76,13 +76,19 @@ describe('ShellAntojo', () => {
     expect(within(barra).getByRole('link', { current: 'page' })).toHaveTextContent('Semana')
   })
 
-  it('muestra los cuatro destinos y marca el actual', () => {
+  it('muestra los destinos en orden y marca el actual: en el teléfono, Ajustes va en «Más»', async () => {
     montar('/comidas')
-    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Semana' })).toHaveAttribute('href', '/semana')
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
+    const barra = within(screen.getByRole('navigation'))
+    expect(barra.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      '/',
+      '/semana',
+      '/comidas',
+      '/compras',
+    ])
     expect(screen.getByRole('link', { name: 'Comidas' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current')
+    await userEvent.click(screen.getByRole('button', { name: 'Más' }))
+    expect(await screen.findByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
   })
 
   it('lo que se escribe no se pierde al girar el teléfono', async () => {

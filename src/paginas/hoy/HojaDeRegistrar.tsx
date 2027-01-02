@@ -330,9 +330,21 @@ export function HojaDeRegistrar({
               <TabsContent value="siempre" className="flex flex-col gap-4">
                 <LoDeSiempre
                   momento={cuando.momento}
+                  hoy={hoy}
                   guardando={guardando}
                   onArmar={() => setPestana('alimentos')}
-                  onHabitual={(comida) =>
+                  onSobra={(tanda, porciones) =>
+                    void registrar(tanda.nombre, tanda.id, (cuandoFue) =>
+                      registrarComida({
+                        ...cuandoFue,
+                        momento: cuando.momento,
+                        nombre: tanda.nombre,
+                        tanda_id: tanda.id,
+                        porciones,
+                      })
+                    )
+                  }
+                  onComida={(comida) =>
                     void registrar(comida.nombre, comida.id, (cuandoFue) =>
                       registrarComida({
                         ...entradaDesdeComida(comida, cuando.momento),

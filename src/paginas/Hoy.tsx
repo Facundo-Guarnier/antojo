@@ -7,20 +7,23 @@ import { EventosDelDia } from '@/components/eventos/EventosDelDia'
 import { PaginaAntojo } from '@/components/shell/PaginaAntojo'
 import { Button } from '@/components/ui/button'
 import { Fab } from '@/components/ui/fab'
+import type { Comida } from '@/datos/comidas'
 import { usePreferencias } from '@/datos/preferencias'
 import { usePlan, type Planeada } from '@/datos/plan'
 import { useRegistrosDelDia, type Registro } from '@/datos/registros'
 import { diaDeHoy, sumarDias } from '@/lib/dia'
+import { HojaDeCocinar } from '@/paginas/cocina/HojaDeCocinar'
 import { cerrarAvisos } from '@/paginas/hoy/avisos'
 import { CierreDelDia } from '@/paginas/hoy/CierreDelDia'
 import { ComidasDelDia } from '@/paginas/hoy/ComidasDelDia'
 import { Consulta } from '@/paginas/hoy/Consulta'
 import { conMayuscula, fechaLarga, leerDia, nombreDelDia } from '@/paginas/hoy/diaDeLaVista'
 import { HojaDeEditar } from '@/paginas/hoy/HojaDeEditar'
+import { HojaDeOtraCantidad } from '@/paginas/hoy/HojaDeOtraCantidad'
 import { HojaDeRegistrar } from '@/paginas/hoy/HojaDeRegistrar'
 import { LoPlaneado } from '@/paginas/hoy/LoPlaneado'
 import { NavegacionDeDias } from '@/paginas/hoy/NavegacionDeDias'
-import { faltaResolver } from '@/paginas/hoy/planeadas'
+import { faltaResolver, recetaPorCocinar } from '@/paginas/hoy/planeadas'
 import { ResumenDelDia } from '@/paginas/hoy/ResumenDelDia'
 import { useAccionesDeRegistro } from '@/paginas/hoy/useAccionesDeRegistro'
 import { useAccionesDelPlan } from '@/paginas/hoy/useAccionesDelPlan'
@@ -28,7 +31,10 @@ import { useAhora } from '@/paginas/hoy/useAhora'
 import { ZonaDeComidas } from '@/paginas/hoy/ZonaDeComidas'
 
 type HojaAbierta = { origen: HTMLElement | null } & (
-  { tipo: 'registrar'; enLugarDe?: Planeada } | { tipo: 'editar'; registro: Registro }
+  | { tipo: 'registrar'; enLugarDe?: Planeada }
+  | { tipo: 'editar'; registro: Registro }
+  | { tipo: 'otra-cantidad'; planeada: Planeada }
+  | { tipo: 'cocinar'; receta: Comida; desde: Planeada }
 )
 
 /** Un día: lo que se comió y cómo estuvo. Sin `?dia=` es hoy, y sigue siéndolo cuando dan las 04:00. */
@@ -81,6 +87,18 @@ export default function Hoy() {
         ocultarNumeros={ocultarNumeros}
       />
     )
+  } else if (hoja.abierta?.tipo === 'otra-cantidad') {
+    formulario = (
+      <HojaDeOtraCantidad
+        key={hoja.vez}
+        planeada={hoja.abierta.planeada}
+        origen={hoja.abierta.origen}
+        onComi={(planeada) => void comi(planeada)}
+      />
+    )
+  } else if (hoja.abierta?.tipo === 'cocinar') {
+    const { receta, desde, origen } = hoja.abierta
+    formulario = <HojaDeCocinar key={hoja.vez} receta={receta} desde={desde} origen={origen} />
   }
 
   const quedaAlgoPlaneado = (plan.data ?? []).some((p) => faltaResolver(p, hoy))
@@ -107,8 +125,15 @@ export default function Hoy() {
             ocultarNumeros={ocultarNumeros}
             ocupadas={ocupadas}
             onComi={(planeada) => void comi(planeada)}
+            onOtraCantidad={(planeada, origen) =>
+              abrir({ tipo: 'otra-cantidad', planeada, origen })
+            }
             onOtraCosa={(enLugarDe, origen) => abrir({ tipo: 'registrar', enLugarDe, origen })}
             onSaltee={(planeada) => void saltee(planeada)}
+            onCocinar={(desde, origen) => {
+              const receta = recetaPorCocinar(desde)
+              if (receta) abrir({ tipo: 'cocinar', receta, desde, origen })
+            }}
             onNoSaltee={(planeada) => void noSaltee(planeada)}
           />
           <ZonaDeComidas registros={registros.data}>

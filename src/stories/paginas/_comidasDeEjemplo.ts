@@ -36,6 +36,8 @@ export function comidaDeEjemplo(
     momento: null,
     favorita: false,
     archivada_en: null,
+    rinde: null,
+    preparacion: null,
     ingredientes: alimentos.map(([a, cantidad], i) => ingrediente(a, cantidad, i)),
     ...cambios,
   }
@@ -65,6 +67,20 @@ export const COMIDAS: Comida[] = [
   ),
   comidaDeEjemplo('c3', 'Guiso solo', [[GUISO, 3]]),
 ]
+/** Rinde 4. */
+export const RECETA = comidaDeEjemplo(
+  'r1',
+  'Guiso inventado para toda la semana',
+  [
+    [ARROZ_COCIDO, 2],
+    [CARNE, 4],
+  ],
+  {
+    momento: 'cena',
+    rinde: 4,
+    preparacion: 'Cortar la carne en cubos y dorarla.\nSumar el arroz y cocinar 20 minutos.',
+  }
+)
 export const COMIDA_ARCHIVADA = comidaDeEjemplo('c9', 'Merienda de antes', [[HUEVO, 1]], {
   momento: 'merienda',
   archivada_en: '2026-03-10T12:00:00Z',

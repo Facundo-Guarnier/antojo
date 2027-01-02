@@ -77,6 +77,11 @@ BEGIN
     INSERT INTO antojo.plan (id, dueno, dia, momento, nombre) VALUES (pg_temp.id_de(q, 'plan'), u, '2026-01-10', 'cena', 'Plan de ' || q);
     INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (u, 'claude', pg_temp.cifrada(), 'abcd');
     INSERT INTO antojo.modelos_ia (id, dueno, proveedor, modelo, predeterminado) VALUES (pg_temp.id_de(q, 'modelo'), u, 'claude', 'modelo-de-prueba', true);
+    INSERT INTO antojo.tandas (id, dueno, comida_id, nombre, cocinada_el, porciones)
+      VALUES (pg_temp.id_de(q, 'tanda'), u, pg_temp.id_de(q, 'comida'), 'Tanda de ' || q, '2026-01-10', 4);
+    INSERT INTO antojo.tanda_items (dueno, tanda_id, alimento_id, nombre, gramos) VALUES (u, pg_temp.id_de(q, 'tanda'), pg_temp.id_de(q, 'alimento'), 'Item de ' || q, 320);
+    INSERT INTO antojo.listas (dueno, desde, hasta) VALUES (u, '2026-01-10', '2026-01-16');
+    INSERT INTO antojo.lista_items (id, dueno, origen, nombre) VALUES (pg_temp.id_de(q, 'compra'), u, 'mano', 'Compra de ' || q);
     IF q <> 'eva' THEN INSERT INTO antojo.preferencias (dueno, consentimiento_version) VALUES (u, antojo.consentimiento_version_vigente()); END IF;
   END LOOP;
 END $$;
@@ -95,6 +100,11 @@ INSERT INTO sentencias VALUES
   ('objetivos', $q$INSERT INTO antojo.objetivos (dueno, vigente_desde) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01')$q$, 'kcal = kcal'),
   ('eventos', $q$INSERT INTO antojo.eventos (dueno, dia, tipo) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'intimo')$q$, 'salio = salio'),
   ('plan', $q$INSERT INTO antojo.plan (dueno, dia, momento, nombre) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', 'cena', 'Nuevo')$q$, 'nombre = nombre'),
+  ('tandas', $q$INSERT INTO antojo.tandas (id, dueno, nombre, cocinada_el, porciones) VALUES (gen_random_uuid(), pg_temp.id_de('%1$s','cuenta'), 'Nueva', '2026-02-01', 2)$q$, 'descartadas = descartadas'),
+  ('tanda_items', $q$INSERT INTO antojo.tanda_items (dueno, tanda_id, nombre, gramos) VALUES (pg_temp.id_de('%1$s','cuenta'), pg_temp.id_de('%1$s','tanda'), 'Nuevo', 10)$q$, 'nombre = nombre'),
+  -- Hay una sola por persona: se agrega como lo hace armar_lista.
+  ('listas', $q$INSERT INTO antojo.listas (dueno, desde, hasta) VALUES (pg_temp.id_de('%1$s','cuenta'), '2026-02-01', '2026-02-07') ON CONFLICT (dueno) DO UPDATE SET hasta = excluded.hasta, desde = excluded.desde$q$, 'hasta = hasta'),
+  ('lista_items', $q$INSERT INTO antojo.lista_items (dueno, origen, nombre) VALUES (pg_temp.id_de('%1$s','cuenta'), 'mano', 'Nuevo')$q$, 'tachado_en = tachado_en'),
   ('claves_ia', $q$INSERT INTO antojo.claves_ia (dueno, proveedor, cifrada, pista) VALUES (pg_temp.id_de('%1$s','cuenta'), 'gemini', pg_temp.cifrada(), 'wxyz')$q$, 'pista = pista'),
   ('modelos_ia', $q$INSERT INTO antojo.modelos_ia (dueno, proveedor, modelo) VALUES (pg_temp.id_de('%1$s','cuenta'), 'gemini', 'modelo-nuevo')$q$, 'nombre = nombre'),
   ('preferencias', $q$INSERT INTO antojo.preferencias (dueno) VALUES (pg_temp.id_de('%1$s','cuenta'))$q$, 'ocultar_numeros = ocultar_numeros');
@@ -111,7 +121,8 @@ DECLARE
   v_ajenas TEXT;  -- filtro: las filas de ana, contadas sin RLS para comparar
   v_borrar TEXT;
   v_tocar TEXT;
-  v_sin_update CONSTANT TEXT[] := ARRAY['ingredientes', 'registro_items'];
+  v_sin_update CONSTANT TEXT[] := ARRAY['ingredientes', 'registro_items', 'tanda_items'];
+  v_sin_delete CONSTANT TEXT[] := ARRAY['registro_items', 'tanda_items'];
 BEGIN
   FOR s IN SELECT * FROM sentencias LOOP
     v_ajenas := CASE
@@ -130,17 +141,17 @@ BEGIN
     PERFORM pg_temp.espera(s.tabla || ': otra persona no lee lo de ana', pg_temp.como('beto', format('SELECT 1 FROM antojo.%I WHERE %s', s.tabla, v_ajenas)), '0');
     PERFORM pg_temp.espera(s.tabla || ': otra persona no escribe a nombre de ana', pg_temp.como('beto', format(s.insertar, 'ana')), '42501');
     PERFORM pg_temp.espera(s.tabla || ': otra persona no modifica lo de ana', pg_temp.como('beto', v_tocar), CASE WHEN s.tabla = ANY (v_sin_update) THEN '42501' ELSE '0' END);
-    PERFORM pg_temp.espera(s.tabla || ': otra persona no borra lo de ana', pg_temp.como('beto', v_borrar), CASE WHEN s.tabla = 'registro_items' THEN '42501' ELSE '0' END);
+    PERFORM pg_temp.espera(s.tabla || ': otra persona no borra lo de ana', pg_temp.como('beto', v_borrar), CASE WHEN s.tabla = ANY (v_sin_delete) THEN '42501' ELSE '0' END);
 
     PERFORM pg_temp.espera(s.tabla || ': sin acceso no lee nada, ni lo suyo ni el catálogo', pg_temp.como('dani', format('SELECT 1 FROM antojo.%I', s.tabla), 'aal2'), '0');
     PERFORM pg_temp.espera(s.tabla || ': sin acceso no escribe', pg_temp.como('dani', format(s.insertar, 'dani'), 'aal2'), '42501');
     PERFORM pg_temp.espera(s.tabla || ': sin acceso no modifica', pg_temp.como('dani', format('UPDATE antojo.%I SET %s WHERE true', s.tabla, s.tocar), 'aal2'), CASE WHEN s.tabla = ANY (v_sin_update) THEN '42501' ELSE '0' END);
-    PERFORM pg_temp.espera(s.tabla || ': sin acceso no borra', pg_temp.como('dani', format('DELETE FROM antojo.%I WHERE true', s.tabla), 'aal2'), CASE WHEN s.tabla = 'registro_items' THEN '42501' ELSE '0' END);
+    PERFORM pg_temp.espera(s.tabla || ': sin acceso no borra', pg_temp.como('dani', format('DELETE FROM antojo.%I WHERE true', s.tabla), 'aal2'), CASE WHEN s.tabla = ANY (v_sin_delete) THEN '42501' ELSE '0' END);
 
     PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal1 no lee nada', pg_temp.como('caro', format('SELECT 1 FROM antojo.%I', s.tabla)), '0');
     PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal1 no escribe', pg_temp.como('caro', format(s.insertar, 'caro')), '42501');
     PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal1 no modifica', pg_temp.como('caro', format('UPDATE antojo.%I SET %s WHERE true', s.tabla, s.tocar)), CASE WHEN s.tabla = ANY (v_sin_update) THEN '42501' ELSE '0' END);
-    PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal1 no borra', pg_temp.como('caro', format('DELETE FROM antojo.%I WHERE true', s.tabla)), CASE WHEN s.tabla = 'registro_items' THEN '42501' ELSE '0' END);
+    PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal1 no borra', pg_temp.como('caro', format('DELETE FROM antojo.%I WHERE true', s.tabla)), CASE WHEN s.tabla = ANY (v_sin_delete) THEN '42501' ELSE '0' END);
     IF s.tabla <> 'preferencias' THEN
       PERFORM pg_temp.espera(s.tabla || ': con TOTP y sesión aal2 escribe', pg_temp.como('caro', format(s.insertar, 'caro'), 'aal2'), '1');
     END IF;
@@ -212,6 +223,56 @@ BEGIN
     jsonb_build_object('id', gen_random_uuid(), 'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion', 'comida_id', a_com))), '42501');
 END $$;
 
+-- ── Tandas y lista: referencias a lo ajeno ───────────────────────────────────
+
+DO $$
+DECLARE
+  a_com UUID := pg_temp.id_de('ana', 'comida');
+  b_com UUID := pg_temp.id_de('beto', 'comida');
+  a_tan UUID := pg_temp.id_de('ana', 'tanda');
+  b_tan UUID := pg_temp.id_de('beto', 'tanda');
+  b_reg UUID := pg_temp.id_de('beto', 'registro');
+  a_ali UUID := pg_temp.id_de('ana', 'alimento');
+  b_ali UUID := pg_temp.id_de('beto', 'alimento');
+  c_item CONSTANT TEXT := 'INSERT INTO antojo.tanda_items (tanda_id, alimento_id, nombre, gramos) VALUES (%L, %L, ''x'', 10)';
+  c_cocinar CONSTANT TEXT := 'SELECT antojo.cocinar(%L)';
+  v_registro JSONB := jsonb_build_object('comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'detallado', 'tanda_id', a_tan);
+  v_lista_de_ana TEXT := (SELECT string_agg(i::text, ',' ORDER BY i.id) FROM antojo.lista_items i WHERE i.dueno = pg_temp.id_de('ana', 'cuenta'));
+  f TEXT;
+BEGIN
+  PERFORM pg_temp.espera('tandas: no se atan a una comida ajena', pg_temp.como('beto', format('UPDATE antojo.tandas SET comida_id = %L WHERE id = %L', a_com, b_tan)), '42501');
+  PERFORM pg_temp.espera('tandas: control, se atan a una propia', pg_temp.como('beto', format('UPDATE antojo.tandas SET comida_id = %L WHERE id = %L', b_com, b_tan)), '1');
+  PERFORM pg_temp.espera('tandas: no se pasan a otra persona', pg_temp.como('beto', format('UPDATE antojo.tandas SET dueno = %L WHERE id = %L', pg_temp.id_de('ana', 'cuenta'), b_tan)), '42501');
+  PERFORM pg_temp.espera('tanda_items: no se agregan a una tanda ajena', pg_temp.como('beto', format(c_item, a_tan, b_ali)), '42501');
+  PERFORM pg_temp.espera('tanda_items: no aceptan un alimento ajeno', pg_temp.como('beto', format(c_item, b_tan, a_ali)), '42501');
+  PERFORM pg_temp.espera('tanda_items: control, aceptan uno propio', pg_temp.como('beto', format(c_item, b_tan, b_ali)), '1');
+  PERFORM pg_temp.espera('plan: no sale de una tanda ajena', pg_temp.como('beto', format('UPDATE antojo.plan SET tanda_id = %L WHERE id = %L', a_tan, pg_temp.id_de('beto', 'plan'))), '42501');
+  PERFORM pg_temp.espera('plan: control, sale de una propia', pg_temp.como('beto', format('UPDATE antojo.plan SET tanda_id = %L WHERE id = %L', b_tan, pg_temp.id_de('beto', 'plan'))), '1');
+  PERFORM pg_temp.espera('registros: no salen de una tanda ajena', pg_temp.como('beto', format('UPDATE antojo.registros SET tanda_id = %L, tanda_porciones = 1 WHERE id = %L', a_tan, b_reg)), '22023 tanda_no_disponible');
+  PERFORM pg_temp.espera('registros: control, salen de una propia', pg_temp.como('beto', format('UPDATE antojo.registros SET tanda_id = %L, tanda_porciones = 1 WHERE id = %L', b_tan, b_reg)), '1');
+  PERFORM pg_temp.espera('registrar_comida: rechaza una tanda ajena', pg_temp.como('beto', format('SELECT antojo.registrar_comida(%L)', v_registro || jsonb_build_object('id', gen_random_uuid()))), '22023 tanda_no_disponible');
+  PERFORM pg_temp.espera('registrar_comida: control, la dueña sí', pg_temp.como('ana', format('SELECT antojo.registrar_comida(%L)', v_registro || jsonb_build_object('id', gen_random_uuid()))), '1');
+  PERFORM pg_temp.espera('reemplazar_registro: rechaza una tanda ajena', pg_temp.como('beto', format('SELECT antojo.reemplazar_registro(%L, %L)', ARRAY[b_reg], v_registro || jsonb_build_object('id', gen_random_uuid()))), '22023 tanda_no_disponible');
+  PERFORM pg_temp.espera('reemplazar_registro: y el que estaba sigue', (SELECT count(*)::text FROM antojo.registros WHERE id = b_reg), '1');
+
+  PERFORM pg_temp.espera('cocinar: rechaza una comida ajena', pg_temp.como('beto', format(c_cocinar, jsonb_build_object('id', gen_random_uuid(), 'comida_id', a_com, 'cocinada_el', '2026-01-11'))), '22023 comida_no_disponible');
+  PERFORM pg_temp.espera('cocinar: no pisa una tanda ajena', pg_temp.como('beto', format(c_cocinar, jsonb_build_object('id', a_tan, 'comida_id', b_com, 'cocinada_el', '2026-01-11'))), '22023 id_en_uso');
+  UPDATE antojo.plan SET comida_id = a_com WHERE id = pg_temp.id_de('ana', 'plan');
+  PERFORM pg_temp.espera('cocinar: control, con la planeada de otra persona no falla', pg_temp.como('beto', format(c_cocinar,
+    jsonb_build_object('id', gen_random_uuid(), 'comida_id', b_com, 'cocinada_el', '2026-01-11', 'plan_ids', jsonb_build_array(pg_temp.id_de('ana', 'plan'))))), '1');
+  PERFORM pg_temp.espera('cocinar: pero no la toca', (SELECT tanda_id::text FROM antojo.plan WHERE id = pg_temp.id_de('ana', 'plan')), NULL);
+
+  PERFORM pg_temp.espera('lista_items: no se pasan a otra persona', pg_temp.como('beto', format('UPDATE antojo.lista_items SET dueno = %L WHERE id = %L', pg_temp.id_de('ana', 'cuenta'), pg_temp.id_de('beto', 'compra'))), '42501');
+  PERFORM pg_temp.espera('armar_lista: beto empieza una nueva', pg_temp.como('beto', $q$SELECT antojo.armar_lista('{"desde": "2026-01-10", "hasta": "2026-01-12", "nueva": true}')$q$), '1');
+  PERFORM pg_temp.espera('armar_lista: la de ana queda igual', (SELECT string_agg(i::text, ',' ORDER BY i.id) FROM antojo.lista_items i WHERE i.dueno = pg_temp.id_de('ana', 'cuenta')), v_lista_de_ana);
+  PERFORM pg_temp.espera('armar_lista: sus días también', (SELECT hasta::text FROM antojo.listas WHERE dueno = pg_temp.id_de('ana', 'cuenta')), '2026-02-07');
+
+  PERFORM pg_temp.espera('alimentos: uno propio no apunta a otro para comprar', pg_temp.como('beto', format('UPDATE antojo.alimentos SET compra_id = %L, compra_factor = 1 WHERE id = %L', a_ali, b_ali)), '23514');
+  FOREACH f IN ARRAY ARRAY['controlar_porciones_del_registro', 'controlar_porciones_de_la_tanda', 'soltar_tanda_del_plan'] LOOP
+    PERFORM pg_temp.espera(f || ': no se llama por la API', pg_temp.como('ana', format('SELECT antojo.%I()', f)), '42501');
+  END LOOP;
+END $$;
+
 -- ── Funciones ────────────────────────────────────────────────────────────────
 
 DO $$
@@ -224,18 +285,24 @@ DECLARE
     jsonb_build_array(jsonb_build_object('alimento_id', pg_temp.id_de('catalogo', 'alimento'), 'gramos', 10))));
   v_reemplazo TEXT := format('SELECT antojo.reemplazar_registro(%L, %L)', ARRAY[v_id], jsonb_build_object('id', gen_random_uuid(),
     'comido_en', now(), 'zona', 'UTC', 'momento', 'cena', 'nombre', 'x', 'tipo', 'estimacion'));
+  v_lista TEXT := $q$SELECT antojo.armar_lista('{"desde": "2026-01-10", "hasta": "2026-01-16"}')$q$;
+  v_cocinar TEXT := 'SELECT antojo.cocinar(jsonb_build_object(''id'', gen_random_uuid(), ''comida_id'', %L::uuid, ''cocinada_el'', ''2026-01-11''))';
   v_elegir TEXT := 'SELECT antojo.elegir_modelo_ia(%L)';
 BEGIN
-  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_reemplazo, format(v_elegir, pg_temp.id_de('ana', 'modelo')), 'SELECT antojo.borrar_mis_datos()'] LOOP
+  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_reemplazo, format(v_elegir, pg_temp.id_de('ana', 'modelo')),
+    v_lista, format(v_cocinar, pg_temp.id_de('ana', 'comida')), 'SELECT antojo.borrar_mis_datos()'] LOOP
     PERFORM pg_temp.espera('RPC sin sesión: ' || left(f, 32), pg_temp.como('', f, NULL, 'anon'), '42501');
     PERFORM pg_temp.espera('RPC sin acceso: ' || left(f, 32), pg_temp.como('dani', f, 'aal2'), '42501 sin_acceso');
     PERFORM pg_temp.espera('RPC con TOTP y sesión aal1: ' || left(f, 32), pg_temp.como('caro', f), '42501 sin_acceso');
   END LOOP;
-  FOREACH f IN ARRAY ARRAY[v_registro, v_comida] LOOP
+  FOREACH f IN ARRAY ARRAY[v_registro, v_comida, v_lista] LOOP
     PERFORM pg_temp.espera('RPC sin consentimiento: ' || left(f, 32), pg_temp.como('eva', f), '42501 sin_consentimiento');
     PERFORM pg_temp.espera('RPC, control sin 2FA: ' || left(f, 32), pg_temp.como('ana', f), '1');
     PERFORM pg_temp.espera('RPC, control con aal2: ' || left(f, 32), pg_temp.como('caro', replace(f, v_id::text, gen_random_uuid()::text), 'aal2'), '1');
   END LOOP;
+  PERFORM pg_temp.espera('cocinar: sin consentimiento', pg_temp.como('eva', format(v_cocinar, pg_temp.id_de('eva', 'comida'))), '42501 sin_consentimiento');
+  PERFORM pg_temp.espera('cocinar: control sin 2FA', pg_temp.como('ana', format(v_cocinar, pg_temp.id_de('ana', 'comida'))), '1');
+  PERFORM pg_temp.espera('cocinar: control con aal2', pg_temp.como('caro', format(v_cocinar, pg_temp.id_de('caro', 'comida')), 'aal2'), '1');
   PERFORM pg_temp.espera('reemplazar_registro: sin consentimiento', pg_temp.como('eva', v_reemplazo), '42501 sin_consentimiento');
   PERFORM pg_temp.espera('reemplazar_registro: no toca el de otra persona', pg_temp.como('beto', v_reemplazo), '22023 no_existe');
   PERFORM pg_temp.espera('reemplazar_registro: control', pg_temp.como('ana', v_reemplazo), '1');

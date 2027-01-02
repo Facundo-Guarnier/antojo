@@ -5,6 +5,7 @@ import type { Evento } from '@/datos/eventos'
 import type { Objetivo } from '@/datos/objetivos'
 import type { Planeada } from '@/datos/plan'
 import type { Momento } from '@/datos/registros'
+import type { Tanda } from '@/datos/tandas'
 import { sumarDias } from '@/lib/dia'
 import { lunesDe } from '@/lib/semana'
 import { COMIDAS, OBJETIVO } from '../hoy/_ejemplos'
@@ -23,6 +24,9 @@ export function planeadaDeEjemplo(
     momento,
     nombre: comida?.nombre ?? 'Pizza en lo de un amigo',
     comida_id: comida?.id ?? null,
+    porciones: 1,
+    tanda_id: cambios.tanda?.id ?? null,
+    tanda: null,
     tamano: null,
     kcal: null,
     evento_id: null,
@@ -91,6 +95,7 @@ interface Cambios {
   ocultar?: boolean
   objetivos?: Objetivo[]
   comidas?: Comida[]
+  tandas?: Tanda[]
 }
 
 export const eventosDe = (lunes: string): Evento[] => [
@@ -109,6 +114,7 @@ export function datosDeSemana(dia: string, cambios: Cambios = {}): [QueryKey, un
     ocultar = false,
     objetivos = [OBJETIVO],
     comidas = COMIDAS,
+    tandas = [],
   } = cambios
   return [
     [claves.planEntre(c, lunes, domingo), plan],
@@ -119,5 +125,6 @@ export function datosDeSemana(dia: string, cambios: Cambios = {}): [QueryKey, un
     ],
     [claves.objetivos(c), objetivos],
     [claves.comidas(c), comidas],
+    [claves.tandas(c), tandas],
   ]
 }

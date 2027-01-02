@@ -29,6 +29,7 @@ import {
   cambiarPlan,
   copiaDe,
   entradaDesdePlan,
+  entradaSinTanda,
   estadoDe,
   fueOtraCosa,
   planear,
@@ -48,6 +49,7 @@ import {
   traerRegistrosDelDia,
 } from '@/datos/registros'
 import { guardarSensacion, traerSensaciones } from '@/datos/sensaciones'
+import { ajustarTanda, borrarTanda, cocinar, traerTandas } from '@/datos/tandas'
 import { diaLogico, sumarDias } from '@/lib/dia'
 import { parsearInstante } from '@/lib/fechas'
 import { aporte } from '@/lib/nutricion'
@@ -121,6 +123,7 @@ describe.skipIf(motivo !== null)(
       const objetivos = c.from('objetivos').delete()
       const viejos = objetivos.gte('vigente_desde', '1901-01-01').lte('vigente_desde', '1903-12-31')
       expect((await viejos).error).toBeNull()
+      expect((await c.from('tandas').delete().like('nombre', 'ZZ prueba%')).error).toBeNull()
       expect((await c.from('comidas').delete().like('nombre', 'ZZ prueba%')).error).toBeNull()
       expect((await c.from('alimentos').delete().like('nombre', 'ZZ prueba%')).error).toBeNull()
     }
@@ -482,6 +485,92 @@ describe.skipIf(motivo !== null)(
       expect(deJunio.kcal).toBe(2200)
       await borrarObjetivo(deJunio.id)
       expect(objetivoVigente(await traerObjetivos(), '1902-06-01')?.kcal).toBe(1900)
+    })
+
+    it('recetas y tandas: cocinar, comer, planear, ajustar y quedarse sin porciones', async () => {
+      const arroz = deCatalogo('Arroz blanco, cocido')
+      const receta = {
+        id: nuevoId(),
+        nombre: 'ZZ prueba receta',
+        momento: null,
+        favorita: false,
+        rinde: 4,
+        preparacion: 'Inventada',
+        ingredientes: [{ alimento_id: arroz.id, gramos: 400, cantidad: 4 }],
+      }
+      await guardarComida(receta)
+      const guardada = (await traerComidas()).find((x) => x.id === receta.id)!
+      expect(guardada).toMatchObject({ rinde: 4, preparacion: 'Inventada' })
+      // Una porción son 100 g.
+      const deUna = aporte(arroz, 100).kcal!
+      expect(totalesDeComida(guardada).kcal.valor).toBeCloseTo(deUna, 3)
+
+      const plan_id = nuevoId()
+      const cena = { dia: DIA, momento: 'cena' as const, nombre: receta.nombre }
+      await planear([{ ...cena, comida_id: receta.id, porciones: 2 }], [plan_id])
+      const cocinado = {
+        id: nuevoId(),
+        comida_id: receta.id,
+        cocinada_el: DIA,
+        veces: 1,
+        porciones: 4,
+        plan_ids: [plan_id],
+      }
+      expect(await cocinar(cocinado)).toEqual({ id: cocinado.id, planeadas: 1 })
+      // Un reintento no cocina dos veces.
+      await cocinar(cocinado)
+      const leer = async (hoy = DIA) => (await traerTandas(hoy)).find((t) => t.id === cocinado.id)
+      expect(await leer()).toMatchObject({ porciones: 4, quedan: 4, reservadas: 2 })
+      expect(await leer(sumarDias(DIA, 1))).toMatchObject({ quedan: 4, reservadas: 0 })
+
+      const planeada = async () => (await traerPlan(DIA, DIA)).find((p) => p.id === plan_id)!
+      expect(totalesDelPlan([await planeada()]).kcal.valor).toBeCloseTo(deUna * 2, 2)
+      const cuando = { comido_en: '1902-03-10T23:00:00Z', zona: BA }
+      const primero = await registrar(
+        { ...entradaDesdePlan(await planeada()), ...cuando },
+        intento()
+      )
+      expect(await leer()).toMatchObject({ quedan: 2, reservadas: 0 })
+
+      // Cambiar las porciones las rehace con lo que llevó la tanda.
+      const entrada = {
+        ...cuando,
+        tipo: 'detallado' as const,
+        momento: 'cena' as const,
+        nombre: receta.nombre,
+        tanda_id: cocinado.id,
+        porciones: 1,
+      }
+      const otro = await reemplazarRegistro([primero.id], entrada, intento())
+      const registro = (await traerRegistrosDelDia(DIA)).find((r) => r.id === otro.id)!
+      expect(registro).toMatchObject({ tanda_id: cocinado.id, tanda_porciones: 1 })
+      expect(registro.items[0].gramos).toBe(100)
+      expect(await leer()).toMatchObject({ quedan: 3 })
+
+      const previa = { porciones: 4, descartadas: 0 }
+      const ajuste = { id: cocinado.id, descartadas: 2, previa }
+      await ajustarTanda(ajuste)
+      // El mismo pedido otra vez es un reintento; otro, sobre lo que ya no es, pisaría lo anterior.
+      await ajustarTanda(ajuste)
+      await expect(ajustarTanda({ ...ajuste, descartadas: 1 })).rejects.toMatchObject({
+        motivo: 'tanda_cambiada',
+      })
+      expect(await leer()).toMatchObject({ quedan: 1 })
+      await expect(registrar({ ...entrada, porciones: 2 }, intento())).rejects.toMatchObject({
+        motivo: 'sin_porciones',
+      })
+      const suelta = await registrar(
+        { ...entradaSinTanda({ ...(await planeada()), id: nuevoId() }), ...cuando, plan_id: null },
+        intento()
+      )
+      const sinDescontar = (await traerRegistrosDelDia(DIA)).find((r) => r.id === suelta.id)!
+      expect(sinDescontar).toMatchObject({ tanda_id: null })
+      expect(await leer()).toMatchObject({ quedan: 1 })
+
+      await borrarTanda(cocinado.id)
+      expect(await leer()).toBeUndefined()
+      expect(await planeada()).toMatchObject({ comida_id: receta.id, tanda_id: null })
+      expect((await traerRegistrosDelDia(DIA)).map((r) => r.id)).toContain(otro.id)
     })
 
     it('la exportación pasa de 1000 filas sin perder ni repetir', async () => {

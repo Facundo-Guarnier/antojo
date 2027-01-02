@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useConfirmar } from '@/components/dialogo-confirmar'
 import { toast } from '@/components/ui/sonner'
-import { copiaDe, traerPlan, type AnotacionDelPlan } from '@/datos/plan'
+import { traerPlan, type AnotacionDelPlan } from '@/datos/plan'
+import { copiarAlPlan } from '@/datos/tandas'
 import { sumarDias } from '@/lib/dia'
 import { cerrarAvisos } from '@/paginas/hoy/avisos'
 import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
@@ -59,7 +60,9 @@ export function useCopiarLaSemanaAnterior(lunes: string) {
         })
         if (!sumar) return
       }
-      await guardar(anteriores.map((p) => copiaDe(p, { dia: sumarDias(p.dia, 7) })))
+      await guardar(
+        await copiarAlPlan(anteriores.map((p) => ({ planeada: p, dia: sumarDias(p.dia, 7) })))
+      )
     })
   }
 

@@ -10,13 +10,14 @@ import { pathToFileURL } from 'node:url'
 import { avisosDeValores, exigirEtiqueta, exigirReglas, revisarAtwater } from './reglas.mjs'
 import { NUTRIENTES } from './traer-valores.mjs'
 
-const ESPACIO_UUID = 'antojo:catalogo'
+// Los IDs son UUID v5, que por norma usa SHA-1: solo arma un identificador estable, no protege nada.
+const ESPACIO_CATALOGO = 'antojo:catalogo'
 const ORIGENES = { sr_legacy: 'usda_sr', fndds: 'usda_fndds', etiqueta: 'etiqueta' }
 const COLUMNAS_N = Object.keys(NUTRIENTES)
 
 export function calcularId(...partes) {
   const bytes = createHash('sha1')
-    .update([ESPACIO_UUID, ...partes].join('|'))
+    .update([ESPACIO_CATALOGO, ...partes].join('|'))
     .digest()
     .subarray(0, 16)
   bytes[6] = (bytes[6] & 0x0f) | 0x50

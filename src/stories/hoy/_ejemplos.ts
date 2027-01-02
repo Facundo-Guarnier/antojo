@@ -4,7 +4,8 @@ import type { Comida } from '@/datos/comidas'
 import type { Dia } from '@/datos/dias'
 import type { Objetivo } from '@/datos/objetivos'
 import type { Evento } from '@/datos/eventos'
-import type { Planeada } from '@/datos/plan'
+import type { Planeada, TandaPlaneada } from '@/datos/plan'
+import type { Tanda } from '@/datos/tandas'
 import type { ItemRegistrado, Momento, Registro } from '@/datos/registros'
 import type { Sensaciones } from '@/datos/sensaciones'
 import { DIAS_PARA_PREGUNTAR } from '@/components/eventos/describirEvento'
@@ -43,6 +44,8 @@ export function registroDeEjemplo(
     dia,
     nombre,
     comida_id: null,
+    tanda_id: null,
+    tanda_porciones: null,
     momento,
     tipo: 'detallado',
     tamano: null,
@@ -107,9 +110,44 @@ export function comidaDeEjemplo(id: string, nombre: string, momento: Momento | n
     momento,
     favorita: false,
     archivada_en: null,
+    rinde: null,
+    preparacion: null,
     ingredientes: [ingrediente(ARROZ_COCIDO, 150), ingrediente(CARNE, 110)],
   }
 }
+
+/** Rinde 4. */
+export const RECETA: Comida = {
+  ...comidaDeEjemplo('c-locro', 'Locro inventado', 'cena'),
+  rinde: 4,
+  preparacion: 'Picar todo.\nCocinar dos horas a fuego bajo.',
+  ingredientes: [ingrediente(ARROZ_COCIDO, 400), ingrediente(CARNE, 600)],
+}
+
+/** Salieron 4, quedan 3 y una ya está planeada. */
+export const tandaDeEjemplo = (dia: string, cambios: Partial<Tanda> = {}): Tanda => ({
+  id: 't-locro',
+  comida_id: RECETA.id,
+  nombre: RECETA.nombre,
+  cocinada_el: dia,
+  porciones: 4,
+  descartadas: 0,
+  quedan: 3,
+  reservadas: 1,
+  ...cambios,
+})
+
+/** La misma, como viene con una planeada: lo que llevó entera. */
+export const tandaPlaneada = (dia: string): TandaPlaneada => ({
+  id: 't-locro',
+  nombre: RECETA.nombre,
+  cocinada_el: dia,
+  porciones: 4,
+  items: [
+    { ...item(ARROZ_COCIDO, 400, null), gramos: 400 },
+    { ...item(CARNE, 600, null), gramos: 600 },
+  ],
+})
 
 export const COMIDAS: Comida[] = [
   comidaDeEjemplo('c-siempre', 'Tostada con palta', null),
@@ -131,6 +169,9 @@ export function planeadaDeEjemplo(
     nombre: comida?.nombre ?? 'Tarta inventada',
     comida_id: comida?.id ?? null,
     comida,
+    porciones: 1,
+    tanda_id: cambios.tanda?.id ?? null,
+    tanda: null,
     tamano: null,
     kcal: null,
     evento_id: null,
@@ -177,6 +218,7 @@ interface Cambios {
   dia?: Partial<Dia>
   sensaciones?: Partial<Sensaciones>
   comidas?: Comida[]
+  tandas?: Tanda[]
   recientes?: Registro[]
   plan?: Planeada[]
   eventos?: Evento[]
@@ -190,6 +232,7 @@ export function datosDeHoy(dia: string, cambios: Cambios = {}): [QueryKey, unkno
     ocultar = false,
     objetivos = [OBJETIVO],
     comidas = COMIDAS,
+    tandas = [],
     recientes = [aOjoDeEjemplo(dia, 'cena', '21:00', 'Pizza en lo de un amigo')],
     plan = [],
     eventos = [],
@@ -209,6 +252,7 @@ export function datosDeHoy(dia: string, cambios: Cambios = {}): [QueryKey, unkno
     [claves.sensacionesDelDia(c, dia), { ...SIN_SENSACIONES, ...cambios.sensaciones }],
     [claves.alimentos(c), CATALOGO],
     [claves.comidas(c), comidas],
+    [claves.tandas(c), tandas],
     ...(['desayuno', 'almuerzo', 'merienda', 'cena', 'colacion'] as const).map(
       (m): [QueryKey, unknown] => [claves.recientesDe(c, m), recientes]
     ),

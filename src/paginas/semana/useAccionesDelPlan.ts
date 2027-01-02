@@ -10,8 +10,10 @@ import {
   useBorrarDelPlan,
   useCambiarPlan,
   usePlanear,
+  type AnotacionDelPlan,
   type Planeada,
 } from '@/datos/plan'
+import { copiarAlPlan } from '@/datos/tandas'
 import { avisar } from '@/paginas/hoy/avisos'
 import { mensajeDeFallo } from '@/paginas/hoy/mensajeDeFallo'
 import { useCambiarConDeshacer, usePlanearConDeshacer } from '@/paginas/semana/useCambiosDelPlan'
@@ -56,19 +58,22 @@ export function useAccionesDelPlan() {
 
   function duplicar(planeada: Planeada) {
     const { id, nombre, dia } = planeada
-    return hacer(id, `No se pudo duplicar «${nombre}».`, () =>
-      planearConDeshacer(
-        [copiaDe(planeada, { dia })],
+    // La misma en cada reintento: con otra, lo que ya se hubiera guardado quedaría dos veces.
+    let copia: AnotacionDelPlan[] | undefined
+    return hacer(id, `No se pudo duplicar «${nombre}».`, async () => {
+      copia ??= await copiarAlPlan([{ planeada, dia }])
+      await planearConDeshacer(
+        copia,
         `Duplicaste «${nombre}».`,
         `Deshecho: queda una sola «${nombre}».`
       )
-    )
+    })
   }
 
   function recuperar(planeada: Planeada) {
-    const { id, nombre, dia, evento_id, salteada } = planeada
+    const { id, nombre, dia, evento_id, tanda_id, salteada } = planeada
     return hacer(id, `No se pudo recuperar «${nombre}».`, async () => {
-      const [nueva] = await planear([{ ...copiaDe(planeada, { dia }), evento_id }])
+      const [nueva] = await planear([{ ...copiaDe(planeada, { dia }), evento_id, tanda_id }])
       if (salteada) {
         try {
           await cambiar({ id: nueva, salteada })

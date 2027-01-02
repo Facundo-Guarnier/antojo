@@ -143,3 +143,114 @@ export function exigirReglas(catalogo) {
   ]
   if (errores.length) throw new Error(`El catálogo no cumple las reglas:\n${errores.join('\n')}`)
 }
+
+/** Los del CHECK de `antojo.alimentos.rubro`. */
+export const RUBROS = [
+  'verduleria', 'carniceria', 'fiambreria', 'lacteos', 'panaderia', 'almacen', 'congelados', 'bebidas', 'otros', 'no_se_compra',
+]
+export const DESVIO_PROTEINA_MAXIMO = 0.25
+const FUENTES_DE_COMPRA = ['proteina', 'rendimiento', 'rendimiento_vegetal', 'descarte', 'peso', 'etiqueta', 'nombre']
+// Lo cocido cambia de peso según lo que es: la carne pierde agua, los granos la absorben.
+const RANGOS_DE_COCIDO = {
+  almacen: [0.1, 0.65],
+  carniceria: [1, 3.5],
+  fiambreria: [1, 3.5],
+  congelados: [1, 2],
+  lacteos: [0.7, 1.3],
+  // Hervida no gana peso; algo menos de 1 solo si el crudo ya suma un pelado que acá no va.
+  verduleria: [0.9, 3],
+}
+const RANGO_DE_DESCARTE = [1, 2.5]
+const RANGO_DEL_RESTO = [0.1, 2]
+// Gramos de polvo por gramo de bebida ya preparada. El mínimo es el del CHECK de `compra_factor`.
+const RANGO_DE_POLVO = [0.01, 0.1]
+
+/**
+ * Gramos crudos a comprar por gramo de `alimento` según la proteína, que no se va con el agua ni con la grasa.
+ * `null` si no hay con qué compararlo.
+ */
+export function relacionDeProteina(alimento, compra, porNombre) {
+  const propia = alimento.nutrientes.proteinas_g
+  const cruda = compra.de
+    ? porNombre.get(compra.de)?.nutrientes.proteinas_g
+    : compra.crudo_usda?.proteinas_g
+  if (!(propia > 0 && cruda > 0)) return null
+  // Contra un alimento del catálogo, el descarte lo suma su propio factor.
+  return propia / cruda / (1 - (compra.de ? 0 : compra.crudo_usda.descarte_pct) / 100)
+}
+
+function erroresDeCompra(alimento, { rubro, compra }, porNombre, compras) {
+  const errores = []
+  if (!RUBROS.includes(rubro)) errores.push(rubro ? `rubro "${rubro}"` : 'falta el rubro')
+  if (!compra) return errores
+
+  const { de, nombre, factor, fuente } = compra
+  if (rubro === 'no_se_compra') errores.push('no se compra y dice cómo se compra')
+  if (Boolean(de) === Boolean(nombre)) errores.push('lleva "de" o "nombre", uno solo')
+  if (nombre && !largoValido(nombre, 120)) errores.push('el nombre de compra no tiene entre 1 y 120 letras')
+  if (!FUENTES_DE_COMPRA.includes(fuente)) errores.push(`fuente "${fuente}"`)
+  if (fuente !== 'nombre' && !compra.detalle?.trim()) errores.push('falta de dónde sale el factor')
+  if (de) {
+    const destino = compras.get(de)
+    if (!porNombre.has(de) || !destino) errores.push(`"${de}" no está en el catálogo`)
+    else if (de === alimento.nombre) errores.push('se compra como sí mismo')
+    else if (destino.compra?.de) errores.push(`cadena: "${de}" también sale de otro alimento`)
+    else if (destino.rubro !== rubro) errores.push(`el rubro no es el de "${de}"`)
+  }
+
+  const [minimo, maximo] =
+    fuente === 'nombre'
+      ? [1, 1]
+      : fuente === 'descarte'
+        ? RANGO_DE_DESCARTE
+        : fuente === 'etiqueta'
+          ? RANGO_DE_POLVO
+          : alimento.estado === 'cocido'
+          ? (RANGOS_DE_COCIDO[rubro] ?? [1, 1])
+          : RANGO_DEL_RESTO
+  if (!(factor >= minimo && factor <= maximo)) {
+    errores.push(`factor ${factor} fuera de ${minimo} a ${maximo}`)
+  }
+  if (fuente === 'descarte' && !(Math.abs(factor - 1 / (1 - compra.descarte_pct / 100)) <= 0.006)) {
+    errores.push(`el factor no sale del descarte de ${compra.descarte_pct} %`)
+  }
+
+  if (fuente === 'etiqueta' && !(Math.abs(factor - compra.polvo_g / compra.preparado_g) <= 0.0005)) {
+    errores.push(`el factor no sale de ${compra.polvo_g} g de polvo en ${compra.preparado_g} g preparados`)
+  }
+
+  if (fuente === 'rendimiento_vegetal') {
+    const descarte = de ? 0 : (compra.crudo_usda?.descarte_pct ?? 0)
+    const esperado = 1 / (compra.rinde_pct / 100) / (1 - descarte / 100)
+    if (!(Math.abs(factor - esperado) <= 0.006)) errores.push(`el factor no sale de que rinde ${compra.rinde_pct} %`)
+  }
+
+  const relacion = relacionDeProteina(alimento, compra, porNombre)
+  if (alimento.estado === 'cocido' && relacion === null) {
+    errores.push('cocido con factor y sin el crudo con qué compararlo')
+  }
+  if (relacion !== null && Math.abs(factor / relacion - 1) > DESVIO_PROTEINA_MAXIMO && !compra.motivo?.trim()) {
+    errores.push(`se aparta de la relación de proteína (${relacion.toFixed(2)}) sin motivo`)
+  }
+  return errores
+}
+
+/** `compras.json` contra el catálogo: ni faltantes, ni sobrantes, ni cadenas, ni factores fuera de lugar. */
+export function erroresDeCompras(catalogo, entradas) {
+  const porNombre = new Map(catalogo.map((a) => [a.nombre, a]))
+  const compras = new Map(entradas.map((e) => [e.nombre, e]))
+  return [
+    ...repetidos(entradas.map((e) => e.nombre)).map((n) => `${n}: repetido en las compras`),
+    ...entradas.filter((e) => !porNombre.has(e.nombre)).map((e) => `${e.nombre}: no está en el catálogo`),
+    ...catalogo.flatMap((a) => {
+      const entrada = compras.get(a.nombre)
+      if (!entrada) return [`${a.nombre}: sin rubro`]
+      return erroresDeCompra(a, entrada, porNombre, compras).map((e) => `${a.nombre}: ${e}`)
+    }),
+  ]
+}
+
+export function exigirCompras(catalogo, entradas) {
+  const errores = erroresDeCompras(catalogo, entradas)
+  if (errores.length) throw new Error(`Las compras no cumplen las reglas:\n${errores.join('\n')}`)
+}

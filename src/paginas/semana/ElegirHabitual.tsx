@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cardVariants } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/circular-progress'
 import { ListItem } from '@/components/ui/list-item'
-import { useComidas, type Comida } from '@/datos/comidas'
+import { esReceta, useComidas, type Comida } from '@/datos/comidas'
 import type { Momento } from '@/datos/registros'
 import { cn } from '@/lib/utils'
 import { Consulta } from '@/paginas/hoy/Consulta'
@@ -35,7 +35,8 @@ export function ElegirHabitual({ momento, guardando, actual, onHabitual, onAOjo 
       siFalla="No pudimos traer tus comidas habituales"
       cargando={<EsqueletoLista filas={3} />}
     >
-      {(todas) => {
+      {(guardadas) => {
+        const todas = guardadas.filter((c) => !esReceta(c))
         if (todas.length === 0) {
           return (
             <EstadoVacio

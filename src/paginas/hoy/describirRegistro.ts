@@ -10,7 +10,8 @@ export const NOMBRE_DEL_TAMANO: Record<Tamano, string> = {
 }
 
 function describirItem({ nombre, porcion_nombre, cantidad, gramos }: ItemRegistrado): string {
-  if (porcion_nombre) return `${nombre} (${escribirCantidad(cantidad)} × ${porcion_nombre})`
+  if (porcion_nombre)
+    return `${nombre} (${escribirCantidad(Math.round(cantidad * 100) / 100)} × ${porcion_nombre})`
   return gramos === null ? nombre : `${nombre} (${escribirGramos(gramos)})`
 }
 

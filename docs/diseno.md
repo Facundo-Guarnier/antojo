@@ -32,10 +32,10 @@ Cálida y tranquila: ayuda a elegir y a notar cómo cae la comida, sin retar ni 
 | Aspecto | Decisión |
 |---|---|
 | Modo claro / oscuro | Ambos con selector. Arranca siguiendo al sistema |
-| Mobile o desktop primero | Mobile. Web instalable |
+| Mobile o desktop primero | Mobile. Web instalable: se agrega a la pantalla de inicio y abre sin barra del navegador |
 | Paleta | Semilla `#C2552D` (terracota) y selector con otros colores |
 | Tipografía | Roboto Flex |
-| Navegación | Cuatro destinos: Hoy (`/`), Semana (`/semana`), Comidas (`/comidas`) y Ajustes (`/ajustes`). Los eventos (`/eventos`) cuelgan de Semana, y las claves y modelos de IA (`/ajustes/ia`), de Ajustes. En el teléfono, barra inferior, con la cuenta en «Más»; desde 600 px, rail o drawer. Cocina y Patrones, después |
+| Navegación | Cinco destinos: Hoy (`/`), Semana (`/semana`), Comidas (`/comidas`), Compras (`/compras`) y Ajustes (`/ajustes`). Los eventos (`/eventos`) cuelgan de Semana; las recetas, de Comidas, y las claves y modelos de IA (`/ajustes/ia`), de Ajustes. En el teléfono, barra inferior con los cuatro primeros y «Más», que lleva Ajustes y la cuenta; desde 600 px, rail o drawer. Patrones, después |
 | Selector de tema | En Ajustes. En las pantallas anteriores al shell (entrar, sin acceso, consentimiento), botón flotante |
 
 ## Reglas propias
@@ -45,3 +45,7 @@ Cálida y tranquila: ayuda a elegir y a notar cómo cae la comida, sin retar ni 
 - **Lo íntimo no se ve de pasada**: en Hoy y en Semana, todo evento muestra la misma marca neutra hasta tocarla, sin tipo ni nombre.
 - **Un dato que falta se dice** («parcial», «sin dato»); nunca se muestra como cero.
 - **La app habla de coincidencias**: «coincidió con», nunca «te causa».
+- **Las cantidades para comprar o cocinar se ven siempre**: ocultar números es para los nutricionales.
+- **Sin conexión se ve la lista y nada más**: la última lista de compras, sin el resto de la app ni datos íntimos. Dice cuántos
+  cambios faltan subir. Cuando vuelve la red, entra sola a la app si no se tocó nada; si no, ofrece «Abrir Antojo».
+- **Una versión nueva no interrumpe**: el aviso espera a que no se esté escribiendo.

@@ -16,7 +16,7 @@ const urlCuenta =
   (enProduccion ? URL_GUARNOLD_ID : undefined)
 
 /** La URL de Guarnold ID sin barra final, o `null` en modo propio. */
-export const urlDeCuenta = urlCuenta ? urlCuenta.replace(/\/+$/, '') : null
+export const urlDeCuenta = urlCuenta ? urlCuenta.replace(/(?<!\/)\/+$/, '') : null
 
 const oyentes = new Set<() => void>()
 

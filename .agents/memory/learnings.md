@@ -16,3 +16,5 @@
 - [2026-12-28] `verificar:stories` mira el 61000 por defecto → acá `LADLE_URL=http://localhost:61004`.
 - [2026-12-28] Una mutación de react-query guarda sus variables en la caché → un secreto nunca va por `useMutation` (`useGuardarClaveIA` es una función async).
 - [2026-12-28] La base compartida solo publica las functions de guarnold-id → E2E e integración corren las de Antojo en el proceso de la prueba con `tests/apoyo/functions-de-ia.ts`, contra la base real y con el proveedor simulado.
+- [2027-01-01] Vitest: `vi.resetModules` no rearma los módulos de `vi.mock` → sus clases de error quedan las de la primera carga (`instanceof` falla contra las nuevas).
+- [2027-01-01] PWA: `context.setOffline` de Playwright no corta los pedidos que salen por el service worker → para probar sin conexión, apagar el server.

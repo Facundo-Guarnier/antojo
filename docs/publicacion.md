@@ -49,9 +49,19 @@ El esquema `antojo` lo crean y lo exponen las migraciones: no hay que tocarlo a 
 
 ## Cada publicación
 
-1. PR de `dev` a `main`, con el merge autorizado por el owner. Antes, `npm run test:integracion` y `npm run test:e2e` en la PC: el CI
-   no los corre, porque necesitan la base local.
+1. PR de `dev` a `main`, con el merge autorizado por el owner. Antes, `npm run test:integracion`, `npm run test:e2e` y
+   `npm run test:pwa` en la PC: el CI no los corre (los dos primeros necesitan la base local).
 2. Mergear solo con «Listo para main» en verde: sale cuando la versión ya subió en la rama y los tests, CodeQL y el plan de la
    base terminaron bien.
 3. Al mergear, GitHub aplica las migraciones y publica las edge functions que cambiaron, y Netlify publica el sitio. GitHub y Netlify
    son independientes: si falla la base, el sitio nuevo sale igual. Mirar que los dos terminen bien.
+
+## Service worker
+
+El sitio publicado instala `public/sw.js`, que guarda los archivos de la app para abrirla sin conexión.
+
+- El build le escribe la versión de `package.json` y la lista de archivos (`version-sw.ts`), y falla si faltan las marcas.
+- `/sw.js` se sirve con `Cache-Control: no-cache` (`public/_headers`). No cambiarlo: es como llega una versión nueva.
+- Quien tiene la app abierta sigue con la versión anterior hasta tocar «Actualizar». La base tiene que seguir aceptando sus
+  pedidos: las migraciones no rompen lo que la app anterior usa.
+- Volver atrás se hace publicando de nuevo, no quitando `sw.js`: el que ya está instalado seguiría en los dispositivos.

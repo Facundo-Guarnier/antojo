@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { copiaDe, type Planeada } from '@/datos/plan'
+import { useRef, useState } from 'react'
+import type { AnotacionDelPlan, Planeada } from '@/datos/plan'
+import { copiarAlPlan } from '@/datos/tandas'
 import { diaDeHoy } from '@/lib/dia'
 import { lunesDe } from '@/lib/semana'
 import { Hoja } from '@/paginas/hoy/Hoja'
@@ -22,6 +23,8 @@ export function HojaDeCopiar({ planeada, origen }: Props) {
   const [dias, setDias] = useState<string[]>([])
   const { guardando, error, setError, guardar, alCerrar } = useGuardadoDeHoja()
   const planear = usePlanearConDeshacer()
+  /** De los mismos días. Un reintento manda lo mismo: rehacerlas con otras sobras duplicaría lo que ya se hubiera guardado. */
+  const copias = useRef<{ dias: string; anotaciones: AnotacionDelPlan[] } | null>(null)
 
   function terminar() {
     alCerrar()
@@ -33,13 +36,18 @@ export function HojaDeCopiar({ planeada, origen }: Props) {
       setError('Elegí al menos un día.')
       return
     }
-    const listo = await guardar('copiar', `No se pudo copiar «${nombre}».`, () =>
-      planear(
-        [...dias].sort().map((d) => copiaDe(planeada, { dia: d })),
+    const enOrden = [...dias].sort()
+    const listo = await guardar('copiar', `No se pudo copiar «${nombre}».`, async () => {
+      if (copias.current?.dias !== enOrden.join()) {
+        const anotaciones = await copiarAlPlan(enOrden.map((d) => ({ planeada, dia: d })))
+        copias.current = { dias: enOrden.join(), anotaciones }
+      }
+      await planear(
+        copias.current.anotaciones,
         `Copiaste «${nombre}»: ${enumerarDias(dias)}.`,
         `Deshecho: se sacó lo que se había copiado de «${nombre}».`
       )
-    )
+    })
     if (listo) terminar()
   }
 

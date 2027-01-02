@@ -1,7 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import type { ComponentType } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { MarcaDeTextoEscrito } from '@/components/sesion/MarcaDeTextoEscrito'
 import { PantallaCargando, PantallaSinConfigurar } from '@/components/sesion/PantallasDeEspera'
 import { ProveedorSesion } from '@/components/sesion/ProveedorSesion'
 import { Puertas } from '@/components/sesion/Puertas'
@@ -12,6 +13,11 @@ import { consentimientoEnLaBase } from '@/datos/consentimiento'
 import { VARIABLES_FALTANTES } from '@/lib/configuracion'
 import { clienteDeConsultas } from '@/lib/consultas'
 import { ProveedorDeTextoEscrito } from '@/paginas/hoy/escribir/ProveedorDeTextoEscrito'
+
+/** En diferido: no hace falta para abrir. Si no se pudo bajar, la app sigue sin el aviso. */
+const AvisoActualizacion = lazy<ComponentType>(() =>
+  import('@/components/sesion/AvisoActualizacion').catch(() => ({ default: () => null }))
+)
 
 /** Una pantalla que se descarga recién al entrar. */
 const alEntrar = (cargar: () => Promise<{ default: ComponentType }>) => async () => ({
@@ -30,6 +36,7 @@ const RUTAS: RouteObject[] = [
           <Puertas consentimiento={consentimientoEnLaBase}>
             <ProveedorDeTextoEscrito>
               <Outlet />
+              <MarcaDeTextoEscrito />
             </ProveedorDeTextoEscrito>
           </Puertas>
         ),
@@ -75,6 +82,7 @@ const RUTAS: RouteObject[] = [
                 path: '/comidas/alimentos/:id/editar',
                 lazy: alEntrar(() => import('@/paginas/comidas/alimentos/PaginaEditarAlimento')),
               },
+              { path: '/compras', lazy: alEntrar(() => import('@/paginas/Compras')) },
               { path: '/ajustes', lazy: alEntrar(() => import('@/paginas/Ajustes')) },
               {
                 path: '/ajustes/objetivos',
@@ -106,6 +114,9 @@ export default function App() {
             <ProveedorSesion>
               <RouterProvider router={router} />
             </ProveedorSesion>
+            <Suspense fallback={null}>
+              <AvisoActualizacion />
+            </Suspense>
           </TooltipProvider>
         </QueryClientProvider>
       )}

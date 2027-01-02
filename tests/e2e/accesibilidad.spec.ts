@@ -4,17 +4,25 @@ import { anota, numerosDe } from '../apoyo/functions-de-ia'
 import {
   abrirPlanear,
   abrirRegistrar,
+  accionDe,
+  agregarACompras,
   agregarAlimento,
   anotarAOjo,
+  armarLista,
   ARROZ,
+  cocinarEsto,
   completarEvento,
   configurarIA,
   crearHabitual,
+  crearReceta,
   diaDesdeHoy,
   empezar,
+  enLaHeladera,
   enLaSemana,
+  expectSinDesborde,
   planearAOjo,
   registrado,
+  renglonDeCompra,
   tarjetaDeHoy,
   titulo,
 } from './apoyo/pasos'
@@ -158,6 +166,123 @@ for (const modo of ['light', 'dark'] as const) {
   })
 }
 
+/** Al ancho del teléfono más angosto no hay que correr nada de costado, tampoco adentro de la hoja abierta. */
+async function revisarAngosto(page: Page, donde: string) {
+  const antes = page.viewportSize()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expectSinDesborde(page)
+  const hoja = page.getByRole('dialog')
+  if (await hoja.isVisible()) {
+    const sobra = await hoja.evaluate((e) => e.scrollWidth - e.clientWidth)
+    expect(sobra, donde).toBeLessThanOrEqual(0)
+  }
+  await revisar(page, `${donde}, a 320 px`)
+  if (antes) await page.setViewportSize(antes)
+}
+
+for (const modo of ['light', 'dark'] as const) {
+  test(`las recetas y las compras no tienen violaciones de accesibilidad (${modo})`, async ({
+    page,
+    cuenta,
+  }) => {
+    test.setTimeout(120_000)
+    const receta = 'Guiso de arroz con un nombre bastante más largo que lo habitual'
+    const cerrar = async () => {
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    const ver = async (donde: string) => {
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+      await revisar(page, donde)
+      await revisarAngosto(page, donde)
+    }
+    await page.emulateMedia({ colorScheme: modo })
+    await empezar(page, cuenta)
+    await page.goto('/comidas?pestana=recetas')
+    await expect(page.getByText('Todavía no tenés recetas')).toBeVisible()
+    await ver('recetas vacío')
+    await page.goto('/comidas/nueva?tipo=receta')
+    await page.getByRole('button', { name: 'Guardar receta' }).click()
+    await expect(page.getByText('Agregá al menos un alimento.')).toBeVisible()
+    await ver('receta nueva con errores')
+    await crearReceta(page, receta, {
+      rinde: 4,
+      ingredientes: [
+        { buscar: 'arroz', nombre: ARROZ, gramos: 600 },
+        { buscar: 'puré de papas', nombre: 'Puré de papas con leche', gramos: 500 },
+      ],
+    })
+    await ver('una receta')
+    await page.getByRole('button', { name: 'Cociné esto', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Guardar en la heladera' })).toBeEnabled()
+    await ver('cocinar')
+    await cerrar()
+
+    await page.goto('/semana')
+    const planear = await abrirPlanear(page)
+    await planear.getByRole('tab', { name: 'Recetas' }).click()
+    await expect(planear.getByText('Para cocinar')).toBeVisible()
+    await ver('planear una receta')
+    await planear.getByRole('button', { name: receta }).click()
+    await expect(planear).toBeHidden()
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: `Cociné esto: ${receta}` })).toBeVisible()
+    await ver('hoy con una receta planeada')
+
+    await page.goto('/compras')
+    await expect(page.getByText('Todavía no armaste la lista')).toBeVisible()
+    await ver('compras vacío')
+    await page.getByRole('button', { name: 'Armar la lista' }).click()
+    await page.getByRole('radio', { name: 'Elegir los días' }).click()
+    await ver('armar la lista')
+    await cerrar()
+    await armarLista(page, { desde: diaDesdeHoy(0), hasta: diaDesdeHoy(1) })
+    await agregarACompras(page, 'Servilletas', '1 paquete')
+    await renglonDeCompra(page, 'Servilletas').getByRole('checkbox').click()
+    await agregarACompras(page, 'Detergente')
+    await accionDe(page, 'Puré de papas con leche', 'Quitar de la lista')
+    await page.getByText('Lo que quitaste (1)').click()
+    await ver('compras con lista')
+    await accionDe(page, 'Arroz blanco', 'Corregir la cantidad')
+    await expect(page.getByRole('dialog', { name: /^Cuánto comprar/ })).toBeVisible()
+    await ver('corregir la cantidad')
+    await cerrar()
+    await page.getByRole('button', { name: 'Actualizar con el plan' }).click()
+    await expect(page.getByRole('dialog', { name: 'Actualizar con el plan' })).toBeVisible()
+    await ver('actualizar la lista')
+
+    await page.goto('/comidas?pestana=recetas')
+    await page.getByRole('link', { name: receta, exact: true }).click()
+    await cocinarEsto(page)
+    await page.goto('/comidas?pestana=recetas')
+    await expect(enLaHeladera(page, receta)).toBeVisible()
+    await ver('recetas con algo en la heladera')
+    await page.getByRole('button', { name: `Planear: ${receta}` }).click()
+    await expect(page.getByRole('dialog', { name: /^Planear/ })).toBeVisible()
+    await ver('planear una sobra')
+    await cerrar()
+    for (const [accion, hoja] of [
+      ['Comí otra cantidad', /^Comí/],
+      ['Ajustar lo que queda', /^Ajustar/],
+    ] as const) {
+      await page.getByRole('button', { name: `Más acciones de ${receta}` }).click()
+      await page.getByRole('menuitem', { name: accion }).click()
+      await expect(page.getByRole('dialog', { name: hoja })).toBeVisible()
+      await ver(accion)
+      await cerrar()
+    }
+    await page.goto('/')
+    const registrar = await abrirRegistrar(page)
+    await expect(registrar.getByRole('region', { name: 'En la heladera' })).toBeVisible()
+    await ver('registrar con sobras')
+    await registrar.getByRole('button', { name: receta }).first().click()
+    await expect(registrado(page, receta)).toBeVisible()
+    await accionDe(page, receta, 'Editar')
+    await expect(page.getByRole('dialog', { name: 'Editar' })).toBeVisible()
+    await ver('editar porciones')
+  })
+}
+
 /** Va con el teclado hasta el control: si no se llega, falla. */
 const conTeclado =
   (page: Page) =>
@@ -181,6 +306,8 @@ test('planear, mover y confirmar solo con el teclado', async ({ page, cuenta }) 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: /^Planear/ })).toBeVisible()
   await llegarA('tab', 'Habituales')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Recetas' })).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await llegarA('textbox', 'Qué comida')
   await page.keyboard.type('Sopa')

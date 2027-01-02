@@ -103,9 +103,15 @@ export function useTextoGuardado<T>({ guardado, leer, guardar, que }: Texto<T>) 
     const alOcultar = () => {
       if (document.visibilityState === 'hidden') alIrse.current()
     }
+    // También lo mira `estaEscribiendo`, para no recargar por una versión nueva con algo que no se guardó.
+    const alCerrar = (evento: Event) => {
+      if (pendiente.current !== null) evento.preventDefault()
+    }
     document.addEventListener('visibilitychange', alOcultar)
+    window.addEventListener('beforeunload', alCerrar)
     return () => {
       document.removeEventListener('visibilitychange', alOcultar)
+      window.removeEventListener('beforeunload', alCerrar)
       enPantalla.current = false
       alIrse.current()
     }

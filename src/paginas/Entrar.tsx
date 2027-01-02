@@ -54,6 +54,8 @@ function FormularioDeEntrada() {
     setEntrando(true)
     try {
       await entrarConClave(email, clave)
+      // Si la pestaña era de otra cuenta, `ProveedorSesion` la recarga a la vez y puede ganar: que recargue el inicio.
+      window.history.replaceState(null, '', '/')
       window.location.assign('/')
     } catch (motivo) {
       setError(mensajeDeError(motivo))

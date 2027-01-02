@@ -18,7 +18,16 @@ export function PieDeHoja({ error, ocupada, accion, onAccion }: Props) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button size="lg" className="mt-auto shrink-0 self-end" disabled={ocupada} onClick={onAccion}>
+      <Button
+        size="lg"
+        className="mt-auto shrink-0 self-end aria-disabled:opacity-(--md-disabled-content)"
+        // Ocupado y no deshabilitado: así no pierde el foco.
+        aria-disabled={ocupada}
+        aria-busy={ocupada}
+        onClick={() => {
+          if (!ocupada) onAccion()
+        }}
+      >
         {ocupada ? <Spinner /> : null}
         {ocupada ? accion.ocupada : accion.quieta}
       </Button>

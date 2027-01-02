@@ -7,7 +7,15 @@ import PaginaDeAlimento from '@/paginas/comidas/alimentos/PaginaDeAlimento'
 import PaginaEditarAlimento from '@/paginas/comidas/alimentos/PaginaEditarAlimento'
 import PaginaDeComida from '@/paginas/comidas/habituales/PaginaDeComida'
 import { PantallaEnElShell } from '../_mocks/pantalla'
-import { ALIMENTO_ARCHIVADO, ALIMENTOS, COMIDA_ARCHIVADA, COMIDAS } from './_comidasDeEjemplo'
+import { diaDeHoy, sumarDias } from '@/lib/dia'
+import { tandaDeEjemplo } from '../hoy/_ejemplos'
+import {
+  ALIMENTO_ARCHIVADO,
+  ALIMENTOS,
+  COMIDA_ARCHIVADA,
+  COMIDAS,
+  RECETA,
+} from './_comidasDeEjemplo'
 
 /** Habituales y alimentos, con su detalle y sus formularios. Se puede navegar; nada se guarda. */
 export default { title: 'Páginas / Comidas' }
@@ -80,6 +88,79 @@ export const ComidaNueva: Story = () => (
 )
 export const ComidaParaEditar: Story = () => (
   <PantallaEnElShell pantallas={PANTALLAS} ruta="/comidas/c2" datos={TODO} />
+)
+
+const RECETAS_EN_RUTA = '/comidas?pestana=recetas'
+const TODO_CON_RECETA: [QueryKey, unknown][] = [
+  [claves.comidas('u1'), [...COMIDAS, RECETA]],
+  ALIMENTOS_CARGADOS,
+]
+const HOY = diaDeHoy()
+const EN_LA_HELADERA: [QueryKey, unknown] = [
+  claves.tandas('u1'),
+  [
+    tandaDeEjemplo(sumarDias(HOY, -1), { comida_id: RECETA.id, nombre: RECETA.nombre }),
+    tandaDeEjemplo(HOY, { id: 't2', nombre: 'Sopa inventada', quedan: 0.5, reservadas: 0 }),
+  ],
+]
+const SIN_SOBRAS: [QueryKey, unknown] = [claves.tandas('u1'), []]
+
+export const Recetas: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta={RECETAS_EN_RUTA}
+    datos={[...TODO_CON_RECETA, CON_NUMEROS, EN_LA_HELADERA]}
+  />
+)
+export const RecetasSinSobras: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta={RECETAS_EN_RUTA}
+    datos={[...TODO_CON_RECETA, CON_NUMEROS, SIN_SOBRAS]}
+  />
+)
+export const RecetasCargando: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta={RECETAS_EN_RUTA}
+    datos={[CON_NUMEROS]}
+    cargando={[claves.comidas('u1'), claves.tandas('u1')]}
+  />
+)
+export const RecetasConError: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta={RECETAS_EN_RUTA}
+    datos={[CON_NUMEROS]}
+    conError={[claves.comidas('u1'), claves.tandas('u1')]}
+  />
+)
+export const RecetasVacia: Story = () => (
+  <PantallaEnElShell pantallas={PANTALLAS} ruta={RECETAS_EN_RUTA} datos={[...TODO, SIN_SOBRAS]} />
+)
+export const UnaReceta: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta="/comidas/r1"
+    datos={[...TODO_CON_RECETA, CON_NUMEROS]}
+  />
+)
+export const UnaRecetaSinNumeros: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta="/comidas/r1"
+    datos={[...TODO_CON_RECETA, SIN_NUMEROS]}
+  />
+)
+export const RecetaNueva: Story = () => (
+  <PantallaEnElShell pantallas={PANTALLAS} ruta="/comidas/nueva?tipo=receta" datos={TODO} />
+)
+export const RecetaParaEditar: Story = () => (
+  <PantallaEnElShell
+    pantallas={PANTALLAS}
+    ruta="/comidas/r1?editar=1"
+    datos={[...TODO_CON_RECETA, CON_NUMEROS]}
+  />
 )
 
 export const Alimentos: Story = () => (

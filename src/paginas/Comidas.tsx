@@ -5,21 +5,28 @@ import { Button } from '@/components/ui/button'
 import { Fab } from '@/components/ui/fab'
 import { Tabs, TabsBar, TabsContent } from '@/components/ui/tabs'
 import { ListaDelCatalogo } from '@/paginas/comidas/alimentos/ListaDelCatalogo'
-import { ListaDeHabituales } from '@/paginas/comidas/habituales/ListaDeHabituales'
+import { ListaDeComidas } from '@/paginas/comidas/habituales/ListaDeComidas'
+import { PestanaDeRecetas } from '@/paginas/comidas/recetas/PestanaDeRecetas'
 
 const PESTANAS = [
   { value: 'habituales', label: 'Habituales' },
+  { value: 'recetas', label: 'Recetas' },
   { value: 'alimentos', label: 'Alimentos' },
 ]
 const CREAR = {
   habituales: { a: '/comidas/nueva', etiqueta: 'Crear comida' },
+  recetas: { a: '/comidas/nueva?tipo=receta', etiqueta: 'Crear receta' },
   alimentos: { a: '/comidas/alimentos/nuevo', etiqueta: 'Crear alimento' },
 }
+type Pestana = keyof typeof CREAR
+
+const leerPestana = (texto: string | null): Pestana =>
+  texto === 'recetas' || texto === 'alimentos' ? texto : 'habituales'
 
 export default function Comidas() {
   const [parametros, setParametros] = useSearchParams()
   const navegar = useNavigate()
-  const pestana = parametros.get('pestana') === 'alimentos' ? 'alimentos' : 'habituales'
+  const pestana = leerPestana(parametros.get('pestana'))
   const crear = CREAR[pestana]
 
   return (
@@ -39,7 +46,7 @@ export default function Comidas() {
         value={pestana}
         // Los filtros son de cada pestaña: al cambiar no se arrastran.
         onValueChange={(v) =>
-          setParametros(v === 'alimentos' ? { pestana: v } : {}, {
+          setParametros(v === 'habituales' ? {} : { pestana: v }, {
             replace: true,
             preventScrollReset: true,
           })
@@ -47,7 +54,10 @@ export default function Comidas() {
       >
         <TabsBar tabs={PESTANAS} />
         <TabsContent value="habituales">
-          <ListaDeHabituales />
+          <ListaDeComidas tipo="habituales" />
+        </TabsContent>
+        <TabsContent value="recetas">
+          <PestanaDeRecetas />
         </TabsContent>
         <TabsContent value="alimentos">
           <ListaDelCatalogo />

@@ -35,5 +35,7 @@ export const claves = {
   criterios: (cuenta: string) => ['antojo', cuenta, 'eventos', 'criterios'] as const,
   clavesIA: (cuenta: string) => ['antojo', cuenta, 'claves-ia'] as const,
   modelosIA: (cuenta: string) => ['antojo', cuenta, 'modelos-ia'] as const,
+  tandas: (cuenta: string) => ['antojo', cuenta, 'tandas'] as const,
+  lista: (cuenta: string) => ['antojo', cuenta, 'lista'] as const,
   objetivos: (cuenta: string) => ['antojo', cuenta, 'objetivos'] as const,
 }

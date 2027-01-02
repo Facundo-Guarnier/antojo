@@ -34,7 +34,7 @@ export function CamposDeCuando({ momento, hora, error, onMomento, onHora }: Prop
             if (elegido) onMomento(elegido)
           }}
         >
-          <SelectTrigger id={id}>
+          <SelectTrigger id={id} className="h-12">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -49,7 +49,7 @@ export function CamposDeCuando({ momento, hora, error, onMomento, onHora }: Prop
       <Campo
         etiqueta="Hora"
         containerClassName="min-w-0 grid-cols-1"
-        className="px-2"
+        className="h-12 px-2"
         type="time"
         value={hora}
         error={error}
